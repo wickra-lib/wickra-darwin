@@ -11,7 +11,7 @@
 
   <name>wickra-darwin</name>
   <description>Deterministic evolutionary strategy search over Wickra strategy specs for the JVM over the Wickra C ABI (FFM/Panama): a seeded EvolveSpec drives a byte-identical genetic search across every language binding.</description>
-  <url>https://github.com/wickra-lib/wickra-darwin</url>
+  <url>https://darwin.wickra.org</url>
 
   <licenses>
     <license>

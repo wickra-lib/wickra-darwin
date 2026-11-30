@@ -116,6 +116,7 @@ repository and the documentation site:
 
 - **Repository:** <https://github.com/wickra-lib/wickra-darwin>
 - **Docs** (guides, spec reference, cookbook): <https://darwin.wickra.org>
+- **Go API page:** <https://darwin.wickra.org/api/go>
 - **Runnable example:** [`examples/go/`](https://github.com/wickra-lib/wickra-darwin/tree/main/examples/go)
 
 - The main project: <https://github.com/wickra-lib/wickra-darwin>

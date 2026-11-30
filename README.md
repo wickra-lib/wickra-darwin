@@ -38,6 +38,8 @@ the same [`StrategySpec`](https://github.com/wickra-lib/wickra-backtest) that
 the O(1)-per-tick engine, so the search evaluates candidates orders of magnitude
 faster than pandas-based tooling.
 
+**Site:** [darwin.wickra.org](https://darwin.wickra.org) — install per language, API pages, benchmarks · **Core docs:** [docs.wickra.org](https://docs.wickra.org) — the indicator catalogue the products share.
+
 Wickra Darwin is one data-driven core, `wickra-darwin-core`: a population of
 `StrategySpec` genomes is evolved with genetic operators (mutation + crossover
 across the indicator search space) and each candidate is scored by

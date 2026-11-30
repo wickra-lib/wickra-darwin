@@ -74,6 +74,7 @@ repository and the documentation site:
 
 - **Repository:** <https://github.com/wickra-lib/wickra-darwin>
 - **Docs** (guides, spec reference, cookbook): <https://darwin.wickra.org>
+- **C# API page:** <https://darwin.wickra.org/api/csharp>
 - **Runnable example:** [`examples/csharp/`](https://github.com/wickra-lib/wickra-darwin/tree/main/examples/csharp)
 
 Wickra Darwin ships native bindings for Python, Node.js, WASM and Rust, plus a C ABI hub that any

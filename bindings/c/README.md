@@ -158,6 +158,7 @@ repository and the documentation site:
 
 - **Repository:** <https://github.com/wickra-lib/wickra-darwin>
 - **Docs** (guides, spec reference, cookbook): <https://darwin.wickra.org>
+- **C and C++ API page:** <https://darwin.wickra.org/api/c>
 - **Runnable example:** [`examples/c/`](https://github.com/wickra-lib/wickra-darwin/tree/main/examples/c)
 
 - The main project: <https://github.com/wickra-lib/wickra-darwin>

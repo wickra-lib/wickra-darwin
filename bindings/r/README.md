@@ -95,6 +95,7 @@ repository and the documentation site:
 
 - **Repository:** <https://github.com/wickra-lib/wickra-darwin>
 - **Docs** (guides, spec reference, cookbook): <https://darwin.wickra.org>
+- **R API page:** <https://darwin.wickra.org/api/r>
 - **Runnable example:** [`examples/r/`](https://github.com/wickra-lib/wickra-darwin/tree/main/examples/r)
 
 - The main project: <https://github.com/wickra-lib/wickra-darwin>

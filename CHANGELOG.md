@@ -14,6 +14,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   which first downloads maven-help-plugin from Central; under Central's
   throttling (429) that download failed a release's Maven job. The version is
   now read from `bindings/java/pom.xml` directly.
+- **The READMEs and `docs/` say what the search does today.** The quick starts of Rust and
+  C# lacked the required `mutation_rate` and `crossover_rate` and were refused, the others
+  searched over a single candle, and the Go one imported a module `go get` does not
+  install. The npm WebAssembly package is wasm-pack's bundler build without `init()`. The
+  pages still described the four-indicator allowlist, called the hall of fame of the golden
+  searches empty and gave a genome without trades a fitness of minus infinity; it is 0.
+- **Dependency updates from Dependabot (#123-#126):** `@napi-rs/cli` 3.11.1 in the Node.js
+  lock file, `exec-maven-plugin` 3.7.0 in the Java example, `Microsoft.NET.Test.Sdk`
+  18.12.0 and thirteen GitHub Actions.
+
+### Fixed
+
+- **The Java and R examples counted eight generations instead of five.** They counted the
+  key `generation`, which the winners in `best` have as well. They now print the hall of
+  fame too, as the other languages do.
+
+### Security
+
+- **`Cargo.lock` takes `serde_json` 1.0.157, `serde` 1.0.230 and `pin-project-lite`
+  0.2.19:** `cargo deny check` failed on the advisories of `serde_json` 1.0.154
+  (RUSTSEC-2026-0649, -0650, -0659) and on the yanked `serde` 1.0.229.
 
 ## [0.2.3] - 2026-11-27
 

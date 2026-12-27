@@ -11,25 +11,17 @@
 
 ---
 
-**Part of the [Wickra ecosystem](#ecosystem): — for Node.js. `npm install wickra-darwin` — prebuilt native binary, no system dependencies.**
+**Evolutionary search for trading rules — for Node.js. `npm install wickra-darwin` — prebuilt native binary, no system dependencies.**
 
-Node.js bindings for [`wickra-darwin`](https://github.com/wickra-lib/wickra-darwin),
-powered by Rust via [napi-rs](https://napi.rs/): evolve a population of Wickra
-strategy specs and get a **byte-identical search** — reproducible from its seed
-across every language binding.
+*Find me a crossover that worked on this chart.* A visitor picks the coin, your server
+picks the ranges, and the answer is a strategy in JSON that the page can show, store and
+backtest again.
 
 ## Install
 
 ```bash
-npm install wickra-darwin
+npm install wickra-darwin     # Node.js 22 or newer; x64 and arm64 on Linux, macOS and Windows
 ```
-
-The native addon ships as a prebuilt binary per platform (Linux, macOS,
-Windows — x64 and arm64), selected automatically through optional
-dependencies. There is nothing to compile.
-
-Requires Node.js >= 22. The correct native binary is installed automatically as
-an optional dependency for your platform.
 
 ## Quick start
 
@@ -37,59 +29,51 @@ an optional dependency for your platform.
 const { Darwin } = require("wickra-darwin");
 
 const spec = {
-  seed: 1, population: 8, generations: 3,
-  mutation_rate: 0.2, crossover_rate: 0.6, fitness: "sharpe",
+  seed: 1, population: 40, generations: 10,
+  mutation_rate: 0.2, crossover_rate: 0.6, elitism: 2, top: 3,
+  fitness: "pnl",
   search_space: {
-    indicators: [{ name: "rsi", param_ranges: [{ min: 2, max: 30, step: 1 }] }],
-    rules: "single_threshold", max_conditions: 1,
+    indicators: [
+      { name: "ema", param_ranges: [{ min: 3, max: 15 }] },
+      { name: "sma", param_ranges: [{ min: 20, max: 60, step: 5 }] },
+    ],
+    rules: "crossover_pair",
   },
-  elitism: 1, top: 5,
 };
+
+const price = (i) => 100 + 10 * Math.sin(i / 20);
+const candles = Array.from({ length: 400 }, (_, i) => ({
+  time: 1700000000 + i * 3600,
+  open: price(i), close: price(i + 1),
+  high: Math.max(price(i), price(i + 1)) + 1,
+  low: Math.min(price(i), price(i + 1)) - 1,
+  volume: 10,
+}));
 
 const darwin = new Darwin(JSON.stringify(spec));
-const data = {
-  BTCUSDT: [
-    { time: 1700000000, open: 100, high: 101, low: 99, close: 100.5, volume: 10 },
-  ],
-};
-const report = JSON.parse(darwin.command(JSON.stringify({ cmd: "evolve", data })));
-console.log(report.best);  // deterministic across runs and languages
+const report = JSON.parse(darwin.command(JSON.stringify({ cmd: "evolve", data: { BTCUSDT: candles } })));
+const { fitness, spec: winner } = report.best[0];
+console.log(fitness, winner.entry, winner.indicators);
+// 637.48543007 { cross_above: [ 'ema', 'sma' ] } with an ema of 14 and an sma of 20
 ```
 
-`command` mirrors `Darwin::command_json`: the commands are `set_spec`, `evolve`,
-`best` and `version`. A `new Darwin("{}")` defers configuration to a later
-`set_spec`. An invalid spec throws; a command failure throws too.
-
-### Determinism
-
-The search's PRNG lives only in the Rust core; this binding forwards the command
-string verbatim, so a given seed produces the byte-identical report here and in
-every other binding — the exact cross-language golden invariant.
+`report.history` has the best, mean and worst fitness of each generation, ready for a
+chart. A bad spec and a bad command both throw, with the reason as the message; the
+commands are in
+[ARCHITECTURE.md](https://github.com/wickra-lib/wickra-darwin/blob/main/docs/ARCHITECTURE.md#the-command_json-seam).
 
 ## Benchmark
 
-Every binding forwards to the same data-driven Rust core, so what this one adds is
-the call overhead of napi-rs, not a different result. The core's throughput is
-measured by the repository's benchmark suite and the nightly `bench.yml` run; the
-numbers, the machine and how to reproduce them are in the repository
-[BENCHMARKS.md](https://github.com/wickra-lib/wickra-darwin/blob/main/BENCHMARKS.md).
+`command` returns when the search is over, and the event loop waits for it: about 0.12
+seconds for 256 genomes, twenty generations and ten symbols, at 448 000 backtests a
+second. Put anything larger into a worker thread
+([BENCHMARKS.md](https://github.com/wickra-lib/wickra-darwin/blob/main/BENCHMARKS.md)).
 
 ## Documentation
 
-The full guide, the spec reference and the API documentation live in the main
-repository and the documentation site:
-
-- **Repository:** <https://github.com/wickra-lib/wickra-darwin>
-- **Docs** (guides, spec reference, cookbook): <https://darwin.wickra.org>
 - **Node.js API page:** <https://darwin.wickra.org/api/node>
-- **Runnable example:** [`examples/node/`](https://github.com/wickra-lib/wickra-darwin/tree/main/examples/node)
-
-- The main project: <https://github.com/wickra-lib/wickra-darwin>
-- Documentation: <https://wickra.org>
-
-Wickra Darwin ships native bindings for Python, Node.js, WASM and Rust, plus a C ABI hub that any
-C-capable language (C, C++, C#, Go, Java, R) links against — all forwarding to the
-same data-driven, `unsafe`-forbidden Rust core.
+- **Example:** [`examples/node/evolve.js`](https://github.com/wickra-lib/wickra-darwin/blob/main/examples/node/evolve.js)
+- **Thresholds, crossovers, conjunctions:** [GENOME.md](https://github.com/wickra-lib/wickra-darwin/blob/main/docs/GENOME.md#the-rule-grammar)
 
 ## Security
 

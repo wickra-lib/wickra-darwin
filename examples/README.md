@@ -1,24 +1,23 @@
 # Wickra Darwin examples
 
-Runnable examples in every Wickra Darwin language. Each one builds the same
-16-bar deterministic universe and the same seeded `EvolveSpec`, runs the
-evolutionary search, and prints the same summary — the cross-language guarantee:
+A search small enough to follow: sixteen hourly bars of a wave, ten candidates per
+generation, an RSI of 2 to 30 and one threshold each for entry and exit. The seed is 7.
 
 ## What every example prints
-
-Runnable examples in every Wickra Darwin language. Each one builds the same
-16-bar deterministic universe and the same seeded `EvolveSpec`, runs the
-evolutionary search, and prints the same summary — the cross-language guarantee:
 
 ```
 wickra-darwin 0.2.3
 generations: 5
-hall of fame: 0
+hall of fame: 3
 ```
 
-## Rust — `examples/rust/`
+Five, because the four generations of the spec come after the first population. The three
+in the hall of fame score 0: on so few bars none of the rules it tried earned
+anything. For a search with a result take the one under
+[Example datasets](#example-datasets). C and C++ print the length of the report instead of
+the last two lines. All commands start in the repository root.
 
-As the CI examples job runs it, from the repository root:
+## Rust — `examples/rust/`
 
 ```bash
 cargo run -q --manifest-path examples/rust/Cargo.toml
@@ -26,14 +25,12 @@ cargo run -q --manifest-path examples/rust/Cargo.toml
 
 | Example | What it does |
 | --- | --- |
-| `src/main.rs` | A runnable Rust example: evolve strategy specs over a small deterministic universe and print the search summary. |
+| `src/main.rs` | Goes through `command_json`, like the other languages; `evolve(&data, &spec)` is the shorter way in Rust. |
 
 ## C / C++ — `examples/c/`
 
-Build the library first (`cargo build -p wickra-darwin-c --release`), then build and run
-the examples via CMake, as the CI C ABI job does:
-
 ```bash
+cargo build -p wickra-darwin-c --release
 cmake -S examples/c -B examples/c/build
 cmake --build examples/c/build --config Release
 ctest --test-dir examples/c/build -C Release --output-on-failure
@@ -41,36 +38,32 @@ ctest --test-dir examples/c/build -C Release --output-on-failure
 
 | Example | What it does |
 | --- | --- |
-| `evolve.c` | A runnable C example: evolve strategy specs over a small deterministic |
-| `evolve.cpp` | A runnable C++ example: evolve strategy specs over a small deterministic universe and print the search summary. |
+| `evolve.c` | Writes the bars into a fixed buffer with `snprintf`, asks for the length, then for the report. |
+| `evolve.cpp` | Has a `std::string` for each of the two. |
 
 ## C# — `examples/csharp/`
 
-As the CI examples job runs it, from the repository root:
-
 ```bash
+cargo build -p wickra-darwin-c --release
 dotnet run --project examples/csharp/Evolve
 ```
 
 | Example | What it does |
 | --- | --- |
-| `Evolve/Program.cs` | A runnable C# example: evolve strategy specs over a small deterministic universe and print the search summary. |
+| `Evolve/Program.cs` | Formats the prices with the invariant culture; a decimal comma would break the JSON. |
 
 ## Go — `examples/go/`
 
-As the CI examples job runs it, from the repository root:
-
 ```bash
+cargo build -p wickra-darwin-c --release      # then stage it, see examples/go/README.md
 cd examples/go && go run .
 ```
 
 | Example | What it does |
 | --- | --- |
-| `evolve.go` | A runnable Go example: evolve strategy specs over a small deterministic universe and print the search summary. |
+| `evolve.go` | Counts the entries of the report as `json.RawMessage`, without decoding them. |
 
 ## R — `examples/r/`
-
-As the CI examples job runs it, from the repository root:
 
 ```bash
 R CMD INSTALL bindings/r
@@ -79,39 +72,34 @@ Rscript examples/r/evolve.R
 
 | Example | What it does |
 | --- | --- |
-| `evolve.R` | A runnable R example: evolve strategy specs over a small deterministic universe and print the search summary. |
+| `evolve.R` | Builds the bars with `vapply` and counts keys in the answer, so it needs no JSON package. |
 
 ## Java — `examples/java/`
 
-As the CI examples job runs it, from the repository root:
-
 ```bash
+cargo build -p wickra-darwin-c --release
 mvn -f bindings/java/pom.xml -q install -DskipTests
-mvn -f examples/java/pom.xml -q compile exec:exec  -Dnative.lib.dir="$PWD/target/release"
+mvn -f examples/java/pom.xml -q compile exec:exec -Dnative.lib.dir="$PWD/target/release"
 ```
 
 | Example | What it does |
 | --- | --- |
-| `src/main/java/org/wickra/darwin/examples/Evolve.java` | A runnable example against this binding. |
+| `src/main/java/org/wickra/darwin/examples/Evolve.java` | One class, one search, no JSON library. |
 
 ## Python — `examples/python/`
 
-As the CI examples job runs it, from the repository root:
-
 ```bash
-python -m pip install --require-hashes -r .github/requirements/ci-dev-py3.txt
-( cd bindings/python && maturin build --release --out dist )
-python -m pip install --no-index --find-links bindings/python/dist wickra-darwin
+pip install wickra-darwin
 python examples/python/evolve.py
 ```
 
 | Example | What it does |
 | --- | --- |
-| `evolve.py` | A runnable Python example: evolve strategy specs over a small deterministic |
+| `evolve.py` | The bars are a list of dicts, the report is another one. |
 
 ## Node.js — `examples/node/`
 
-As the CI examples job runs it, from the repository root:
+The example's `package.json` points at `../../bindings/node`, which has to be built once:
 
 ```bash
 ( cd bindings/node && npm install --no-audit --no-fund && npx napi build --platform --release )
@@ -121,46 +109,30 @@ node examples/node/evolve.js
 
 | Example | What it does |
 | --- | --- |
-| `evolve.js` | A runnable Node.js example: evolve strategy specs over a small deterministic universe and print the search summary. |
+| `evolve.js` | Reads `report.history.length` and `report.best.length`. |
 
 ## WASM — `examples/wasm/`
 
-Build the WASM package, serve the repository root, and open the page in a browser;
-the module script inside it is what runs (CI parses it with `node --check`):
-
 ```bash
 wasm-pack build bindings/wasm --target web
-python -m http.server 8000     # then open http://localhost:8000/examples/wasm/
+python -m http.server 8000     # then open http://localhost:8000/examples/wasm/evolve.html
 ```
 
 | Example | What it does |
 | --- | --- |
-| `evolve.html` | A runnable example against this binding. |
+| `evolve.html` | A longer search than the others: two symbols of 250 bars, RSI and MACD, the best fitness of each generation in a table. |
 
 ## Example datasets
 
-The examples read from [`examples/data/`](data/): . The
-cross-language golden fixtures, which every binding is checked against byte for
-byte, live in [`../golden/`](../golden).
+[`data/`](data/) has what the command line tool needs for the same spec on forty bars,
+enough for rules that trade:
 
-## Per language
+| File | What it is |
+|------|------------|
+| [`data/candles/sine.csv`](data/candles/sine.csv) | one symbol, a sine wave, with a header line; the file name is the symbol |
+| [`data/specs/evolve.json`](data/specs/evolve.json) | the `EvolveSpec` of the programs above |
 
-- **Rust** — [`rust/`](rust/): `cargo run --manifest-path examples/rust/Cargo.toml`
-- **Python** — [`python/evolve.py`](python/evolve.py): `pip install wickra-darwin && python examples/python/evolve.py`
-- **Node.js** — [`node/`](node/): `cd examples/node && npm install && node evolve.js`
-- **Go** — [`go/`](go/): `go run examples/go/evolve.go` (with the C ABI library staged, see the Go binding README)
-- **C#** — [`csharp/Evolve/`](csharp/Evolve/): `dotnet run --project examples/csharp/Evolve`
-- **Java** — [`java/`](java/): `mvn -q compile exec:java -Dexec.mainClass=org.wickra.darwin.examples.Evolve`
-- **R** — [`r/evolve.R`](r/evolve.R): `R CMD INSTALL bindings/r && Rscript examples/r/evolve.R`
-- **WASM** — [`wasm/evolve.html`](wasm/evolve.html): `wasm-pack build bindings/wasm --target web`, serve the repository root, then open `examples/wasm/evolve.html`
-- **C / C++** — [`c/`](c/): build the C ABI, then CMake + ctest:
-
-  ```bash
-  cargo build --release -p wickra-darwin-c
-  cmake -S examples/c -B examples/c/build
-  cmake --build examples/c/build --config Release
-  ctest --test-dir examples/c/build -C Release --output-on-failure
-  ```
-
-The binding examples install the published `wickra-darwin` package for their
-language; the Rust and C/C++ examples build against the in-repo core.
+```bash
+cargo run -p wickra-darwin -- --spec examples/data/specs/evolve.json --data examples/data/candles
+# the winner, found in generation 1, has a Sharpe of 0.4957 a bar
+```

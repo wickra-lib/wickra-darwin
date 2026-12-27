@@ -11,99 +11,69 @@
 
 ---
 
-**Part of the [Wickra ecosystem](#ecosystem): — for R. `install.packages("wickradarwin", repos = "https://wickra-lib.r-universe.dev")` — over the C ABI via `.Call`, prebuilt library fetched on install.**
+**Evolutionary search for trading rules — for R. `install.packages("wickradarwin", repos = "https://wickra-lib.r-universe.dev")` — over the C ABI via `.Call`, prebuilt library fetched on install.**
 
-R bindings for the Wickra evolutionary strategy search over its C ABI hub, via
-`.Call`. A search is built from a spec JSON and driven over a JSON boundary, so
-the result is byte-identical to every other Wickra Darwin binding.
+Trading rules have no gradient for `optim()` to follow: a threshold is crossed or it is
+not. A genetic search needs none, and this one runs its backtests in compiled code.
 
 ## Install
-
-From r-universe:
 
 ```r
 install.packages("wickradarwin", repos = "https://wickra-lib.r-universe.dev")
 ```
 
-The package's `configure` downloads the prebuilt C ABI library for this exact
-version from the GitHub release and bundles it, so an ordinary install needs
-nothing but a C toolchain (Rtools on Windows) for the thin `.Call` glue layer. To
-build against a local checkout instead, point it at the header and library with
-the environment variables below.
+You need R 4.1 or later with a C compiler, Rtools on Windows. The installation fetches the
+search engine of the same version from GitHub.
 
 ### Building from this repository (contributors)
 
-The C ABI header and shared library are provided out-of-tree through two
-environment variables (set by CI / the installer):
+Name your own build of the engine, and it is taken instead:
 
 ```bash
-export WKDARWIN_INC=/path/to/bindings/c/include   # the header dir
-export WKDARWIN_LIB=/path/to/target/release       # the library dir
+cargo build -p wickra-darwin-c --release
+export WKDARWIN_INC="$PWD/bindings/c/include" WKDARWIN_LIB="$PWD/target/release"
 R CMD INSTALL bindings/r
-Rscript bindings/r/tests/run_tests.R
+Rscript bindings/r/tests/run_tests.R     # target/release on LD_LIBRARY_PATH, DYLD_LIBRARY_PATH or PATH
 ```
-
-At run time the loader must find the shared library on `LD_LIBRARY_PATH`
-(Linux), `DYLD_LIBRARY_PATH` (macOS) or `PATH` (Windows).
 
 ## Quick start
 
 ```r
 library(wickradarwin)
 
-spec <- paste0(
-  '{"seed":1,"population":8,"generations":3,',
-  '"mutation_rate":0.2,"crossover_rate":0.6,"fitness":"sharpe",',
-  '"search_space":{"indicators":[{"name":"rsi","param_ranges":',
-  '[{"min":2,"max":30,"step":1}]}],"rules":"single_threshold",',
-  '"max_conditions":1},"elitism":1,"top":5}'
-)
+spec <- '{"seed":1,"population":40,"generations":10,"elitism":1,"top":3,
+  "mutation_rate":0.2,"crossover_rate":0.6,"fitness":"pnl",
+  "search_space":{"indicators":[{"name":"rsi","param_ranges":[{"min":2,"max":30}]}],
+  "rules":"single_threshold"}}'
+
+price <- 100 + 10 * sin(0:200 / 7)
+open <- head(price, -1)
+close <- tail(price, -1)
+bars <- sprintf('{"time":%d,"open":%.2f,"high":%.2f,"low":%.2f,"close":%.2f,"volume":10}',
+  1700000000L + 0:199 * 3600L, open, pmax(open, close) + 1, pmin(open, close) - 1, close)
 
 darwin <- wkdarwin_new(spec)
-data <- '{"BTCUSDT":[{"time":1700000000,"open":100,"high":101,"low":99,"close":100.5,"volume":10}]}'
-response <- wkdarwin_command(darwin, paste0('{"cmd":"evolve","data":', data, "}"))
-cat(response)
+invisible(wkdarwin_command(darwin, paste0(
+  '{"cmd":"evolve","data":{"BTCUSDT":[', paste(bars, collapse = ","), "]}}")))
+cat(wkdarwin_command(darwin, '{"cmd":"best","n":1}'), "\n")    # "fitness":921.35118565
 ```
 
-### Surface
-
-- **`wkdarwin_new(spec_json)`** — build a search handle from a spec JSON (an
-  external pointer; `"{}"` defers configuration to a later `set_spec`).
-- **`wkdarwin_command(darwin, cmd_json)`** — apply a command envelope
-  (`{"cmd":"...", ...}`) and return the response JSON. Commands: `set_spec`,
-  `evolve`, `best`, `version`.
-- **`wkdarwin_version()`** — the library version.
-
-### Determinism
-
-The search's PRNG lives only in the Rust core; this binding forwards the command
-string verbatim, so a given seed produces the byte-identical report here and in
-every other binding — the exact cross-language golden invariant.
+`set.seed()` has no say in this; the `seed` of the spec has, so the report is the same in
+every session. A spec that cannot be used stops with an error, a command that cannot be
+answered returns `"ok":false` and the script goes on. What else there is to ask:
+[ARCHITECTURE.md](https://github.com/wickra-lib/wickra-darwin/blob/main/docs/ARCHITECTURE.md#the-command_json-seam).
 
 ## Benchmark
 
-Every binding forwards to the same data-driven Rust core, so what this one adds is
-the call overhead of R's native `.Call` interface over the C ABI, not a different result. The core's throughput is
-measured by the repository's benchmark suite and the nightly `bench.yml` run; the
-numbers, the machine and how to reproduce them are in the repository
-[BENCHMARKS.md](https://github.com/wickra-lib/wickra-darwin/blob/main/BENCHMARKS.md).
+On three symbols the engine scores between about 122 000 candidates a second, 16 at a
+time, and 221 000, 256 at a time
+([BENCHMARKS.md](https://github.com/wickra-lib/wickra-darwin/blob/main/BENCHMARKS.md)).
 
 ## Documentation
 
-The full guide, the spec reference and the API documentation live in the main
-repository and the documentation site:
-
-- **Repository:** <https://github.com/wickra-lib/wickra-darwin>
-- **Docs** (guides, spec reference, cookbook): <https://darwin.wickra.org>
 - **R API page:** <https://darwin.wickra.org/api/r>
-- **Runnable example:** [`examples/r/`](https://github.com/wickra-lib/wickra-darwin/tree/main/examples/r)
-
-- The main project: <https://github.com/wickra-lib/wickra-darwin>
-- Documentation: <https://wickra.org>
-
-Wickra Darwin ships native bindings for Python, Node.js, WASM and Rust, plus a C ABI hub that any
-C-capable language (C, C++, C#, Go, Java, R) links against — all forwarding to the
-same data-driven, `unsafe`-forbidden Rust core.
+- **Example:** [`examples/r/evolve.R`](https://github.com/wickra-lib/wickra-darwin/blob/main/examples/r/evolve.R)
+- **Searches to start from:** [Cookbook.md](https://github.com/wickra-lib/wickra-darwin/blob/main/docs/Cookbook.md)
 
 ## Security
 

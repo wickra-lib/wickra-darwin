@@ -17,11 +17,15 @@ All three are **maximised**: a higher score ranks a genome higher.
 
 ## The `NEG_INFINITY` floor
 
-A genome that never trades, or whose result is non-finite (NaN/inf — e.g. a Sharpe
-with zero variance, or a Calmar with zero drawdown), scores `f64::NEG_INFINITY`.
-Such genomes sort to the bottom and never enter the hall of fame. This is why a
-search over data with no tradeable signal returns an empty `best` list rather than
-a spurious "winner" (see [EVOLUTION.md](EVOLUTION.md#degenerate-case-an-empty-hall-of-fame)).
+A genome is scored on each symbol by itself, and its fitness is the mean of the finite
+scores. A symbol gives none if the engine refuses to run the genome on it, and with
+`calmar` if the genome gains there without a single drawdown, because return over zero is
+infinite. Without a score from any symbol the fitness is `f64::NEG_INFINITY`: the genome
+sorts to the bottom and never enters the hall of fame.
+
+A genome that never trades is not among them. Its equity is flat, and the engine gives a
+flat curve a Sharpe, a PnL and a Calmar of 0, so it ranks above every losing genome (see
+[EVOLUTION.md](EVOLUTION.md#degenerate-case-a-search-in-which-nothing-trades)).
 
 ## Choosing an objective
 

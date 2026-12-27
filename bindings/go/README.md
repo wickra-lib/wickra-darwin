@@ -11,47 +11,30 @@
 
 ---
 
-**Part of the [Wickra ecosystem](#ecosystem): — for Go. `go get github.com/wickra-lib/wickra-darwin-go` — over the C ABI via cgo, prebuilt library bundled in the module.**
+**Evolutionary search for trading rules — for Go. `go get github.com/wickra-lib/wickra-darwin-go` — over the C ABI via cgo, prebuilt library bundled in the module.**
 
-Go bindings for the Wickra evolutionary strategy search over its C ABI hub via
-cgo. A `Darwin` is built from a spec JSON and driven over a JSON boundary, so the
-result is byte-identical to every other Wickra Darwin binding.
+Search again every night on the newest candles, in the service that already collects
+them, and log the seed with the winner. With the two and the candles anyone can repeat the
+night's search and get the same report.
 
 ## Install
-
-Use the published **`wickra-darwin-go`** module, which bundles the prebuilt C ABI
-library for every platform, so `go get` + `go build` works with no extra steps
-(a C compiler is still required, as the binding uses cgo):
 
 ```bash
 go get github.com/wickra-lib/wickra-darwin-go
 ```
 
-`wickra-darwin-go` is generated from this directory by the release pipeline: it mirrors
-the Go sources, the vendored C ABI header (`include/wickra_darwin.h`) and the prebuilt
-libraries under `lib/<goos>_<goarch>/`. On Linux/macOS the library path is baked
-in via rpath; on Windows the DLL must be discoverable at run time (next to the
-executable or on `PATH`).
-
-The prebuilt C ABI library is staged per platform under `lib/<goos>_<goarch>/`
-and the header is vendored under `include/`. For a local build, copy the library
-built by `cargo build -p wickra-darwin-c --release` into the matching
-`lib/<goos>_<goarch>/` directory (on Windows, ensure that directory is on `PATH`
-when running tests).
+It needs cgo, so a C compiler has to be there; the engine itself is in the module. Windows
+looks for `wickra_darwin.dll` (`lib/windows_amd64` in the module) next to your program or
+on `PATH`.
 
 ### Building from this repository (contributors)
 
-This `bindings/go` directory is the development source. To build it directly,
-compile the C ABI and stage the library into the per-platform directory cgo
-links against:
-
 ```bash
 cargo build -p wickra-darwin-c --release
-mkdir -p bindings/go/lib/linux_amd64
+mkdir -p bindings/go/lib/linux_amd64      # the directory of your GOOS_GOARCH
 cp target/release/libwickra_darwin.so bindings/go/lib/linux_amd64/
+cd bindings/go && go test ./...           # with the library on the loader path
 ```
-
-Then, with the library on the loader path, run `go test ./...` from this directory.
 
 ## Quick start
 
@@ -59,16 +42,28 @@ Then, with the library on the loader path, run `go test ./...` from this directo
 package main
 
 import (
+	"encoding/json"
 	"fmt"
+	"math"
+	"strings"
 
-	wickra "github.com/wickra-lib/wickra-darwin/bindings/go"
+	wickra "github.com/wickra-lib/wickra-darwin-go"
 )
 
+const spec = `{"seed":1,"population":40,"generations":10,"elitism":1,"top":3,
+	"mutation_rate":0.2,"crossover_rate":0.6,"fitness":"sharpe",
+	"search_space":{"indicators":[{"name":"rsi","param_ranges":[{"min":2,"max":30}]}],
+	"rules":"single_threshold"}}`
+
+func price(i int) float64 { return 100 + 10*math.Sin(float64(i)/7) }
+
 func main() {
-	spec := `{"seed":1,"population":8,"generations":3,` +
-		`"mutation_rate":0.2,"crossover_rate":0.6,"fitness":"sharpe",` +
-		`"search_space":{"indicators":[{"name":"rsi","param_ranges":[{"min":2,"max":30,"step":1}]}],` +
-		`"rules":"single_threshold","max_conditions":1},"elitism":1,"top":5}`
+	bars := make([]string, 200)
+	for i := range bars {
+		a, b := price(i), price(i+1)
+		bars[i] = fmt.Sprintf(`{"time":%d,"open":%.2f,"high":%.2f,"low":%.2f,"close":%.2f,"volume":10}`,
+			1700000000+i*3600, a, math.Max(a, b)+1, math.Min(a, b)-1, b)
+	}
 
 	darwin, err := wickra.New(spec)
 	if err != nil {
@@ -76,55 +71,39 @@ func main() {
 	}
 	defer darwin.Close()
 
-	data := `{"BTCUSDT":[{"time":1700000000,"open":100,"high":101,"low":99,"close":100.5,"volume":10}]}`
-	resp, err := darwin.Command(`{"cmd":"evolve","data":` + data + `}`)
+	answer, err := darwin.Command(`{"cmd":"evolve","data":{"BTCUSDT":[` + strings.Join(bars, ",") + `]}}`)
 	if err != nil {
 		panic(err)
 	}
-	fmt.Println(resp)
+	var report struct {
+		Best []struct {
+			Fitness float64
+			Spec    json.RawMessage
+		}
+	}
+	if err := json.Unmarshal([]byte(answer), &report); err != nil {
+		panic(err)
+	}
+	fmt.Println(report.Best[0].Fitness, string(report.Best[0].Spec)) // 0.75713442 {"entry":...
 }
 ```
 
-### Surface
-
-- **`New(specJSON)`** — build a search handle (`"{}"` defers to a later
-  `set_spec`). Returns an error on an invalid spec.
-- **`(*Darwin).Command(cmdJSON)`** — apply a command envelope
-  (`{"cmd":"...", ...}`) and return the response JSON. Commands: `set_spec`,
-  `evolve`, `best`, `version`.
-- **`(*Darwin).Close()`** — free the handle (a finalizer also frees it).
-- **`Version()`** — the library version.
-
-### Determinism
-
-The search's PRNG lives only in the Rust core; this binding forwards the command
-string verbatim, so a given seed produces the byte-identical report here and in
-every other binding — the exact cross-language golden invariant.
+An `error` from `Command` means the library could not take the call. A command it could not
+answer, one with a spec it refuses for instance, comes back without an `error`, as
+`{"ok":false,"error":...}`. The commands:
+[ARCHITECTURE.md](https://github.com/wickra-lib/wickra-darwin/blob/main/docs/ARCHITECTURE.md#the-command_json-seam).
 
 ## Benchmark
 
-Every binding forwards to the same data-driven Rust core, so what this one adds is
-the call overhead of cgo over the C ABI, not a different result. The core's throughput is
-measured by the repository's benchmark suite and the nightly `bench.yml` run; the
-numbers, the machine and how to reproduce them are in the repository
-[BENCHMARKS.md](https://github.com/wickra-lib/wickra-darwin/blob/main/BENCHMARKS.md).
+16 genomes on ten symbols: about 261 000 backtests a second. 256 of them: about 435 000,
+because sampling and breeding are shared by more
+([BENCHMARKS.md](https://github.com/wickra-lib/wickra-darwin/blob/main/BENCHMARKS.md)).
 
 ## Documentation
 
-The full guide, the spec reference and the API documentation live in the main
-repository and the documentation site:
-
-- **Repository:** <https://github.com/wickra-lib/wickra-darwin>
-- **Docs** (guides, spec reference, cookbook): <https://darwin.wickra.org>
 - **Go API page:** <https://darwin.wickra.org/api/go>
-- **Runnable example:** [`examples/go/`](https://github.com/wickra-lib/wickra-darwin/tree/main/examples/go)
-
-- The main project: <https://github.com/wickra-lib/wickra-darwin>
-- Documentation: <https://wickra.org>
-
-Wickra Darwin ships native bindings for Python, Node.js, WASM and Rust, plus a C ABI hub that any
-C-capable language (C, C++, C#, Go, Java, R) links against — all forwarding to the
-same data-driven, `unsafe`-forbidden Rust core.
+- **Example:** [`examples/go/evolve.go`](https://github.com/wickra-lib/wickra-darwin/blob/main/examples/go/evolve.go)
+- **What makes a search repeatable:** [DETERMINISM.md](https://github.com/wickra-lib/wickra-darwin/blob/main/docs/DETERMINISM.md)
 
 ## Security
 

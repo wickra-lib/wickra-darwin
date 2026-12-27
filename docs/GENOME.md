@@ -20,14 +20,22 @@ A `SearchSpace` bounds what a genome may contain:
 }
 ```
 
-- **`IndicatorGene`** = a `name` plus one `ParamRange` per parameter. The name
-  must be in the allowlist (`sma`, `ema`, `rsi`, `atr` — each arity 1); the arity
-  must match; every `ParamRange` needs `step > 0` and `max >= min`.
-- **`ParamRange`** = `{ min, max, step }`. Sampling and mutation snap parameter
-  values to this grid, so genomes stay on a discrete, reproducible lattice.
+- **`IndicatorGene`** = a `name` plus one `ParamRange` per parameter. The name is one
+  the registry of `wickra-backtest` knows, as written there (`Macd`) or with a small
+  first letter (`macd`); it needs as many ranges as the indicator has parameters, three
+  for `macd`, two for `BollingerBands`. Every `ParamRange` needs `step > 0` and
+  `max >= min`.
+- **`ParamRange`** = `{ min, max, step }`, with a `step` of 1 if you leave it out.
+  Sampling and mutation snap parameter values to this grid, so genomes stay on a
+  discrete, reproducible lattice.
 - **`SearchSpace::validate`** rejects an empty indicator list, `max_conditions < 1`,
-  unknown indicators, wrong arity and non-positive steps. It does **not** reject
-  duplicate indicator names — repetition is a legitimate way to weight the palette.
+  unknown indicators, wrong arity and non-positive steps.
+
+Two things it does not reject. A **name used twice** is one indicator in the rendered
+spec, with the parameters of the later entry; for a fast and a slow `Sma` write one of
+them `sma` and the other `Sma`. And an indicator that reads **something other than the
+candles**, a funding rate, an order book, a second asset, is accepted although a search
+has only candles to give it: it never has a value, and a rule on it never trades.
 
 ## The rule grammar
 
@@ -36,7 +44,7 @@ A `SearchSpace` bounds what a genome may contain:
 | Grammar             | JSON tag            | Shape |
 |---------------------|---------------------|-------|
 | `SingleThreshold`   | `single_threshold`  | one indicator compared to a constant (`rsi < 30`). |
-| `CrossoverPair`     | `crossover_pair`    | two indicators crossing (`sma(10)` crosses `sma(30)`). |
+| `CrossoverPair`     | `crossover_pair`    | one indicator crossing another (`sma` crosses above `ema`); with a single indicator in the space, a threshold. |
 | `ConjunctionAll`    | `conjunction_all`   | up to `max_conditions` conditions ANDed together. |
 
 ## Operators
@@ -44,12 +52,14 @@ A `SearchSpace` bounds what a genome may contain:
 All operators draw from the run's single `SplitMix64` PRNG, so a fixed seed fixes
 every choice.
 
-- **`sample_spec`** — draw a fresh genome: pick indicators from the palette,
-  snap parameters to their `ParamRange` grids, wire a rule per the grammar, and
-  assemble a `StrategySpec` (with a fixed `sizing` of 10% fixed fraction).
+- **`sample_spec`** — draw a fresh genome: parameters for every indicator of the
+  space from their `ParamRange` grids, then an entry and an exit rule per the grammar.
+  Which indicators the rules read is drawn too. The `sizing` is always a fixed
+  fraction of 10%.
 - **`crossover(a, b)`** — combine two parent genomes gene-by-gene into a child.
-- **`mutate(genome)`** — perturb one or more genes: nudge a parameter to an
-  adjacent grid point, or swap an indicator, staying inside the search space.
+- **`mutate(genome)`** — with probability `mutation_rate` each, draw a parameter anew
+  from its whole grid, and in a rule the indicator it reads, the comparison and the
+  constant.
 
 ## Identity and canonicalisation
 

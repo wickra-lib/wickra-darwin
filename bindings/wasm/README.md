@@ -11,91 +11,63 @@
 
 ---
 
-**Part of the [Wickra ecosystem](#ecosystem): — for WASM. `npm install wickra-darwin-wasm` — pure WebAssembly, runs anywhere a modern JS engine does.**
+**Evolutionary search for trading rules — for WASM. `npm install wickra-darwin-wasm` — pure WebAssembly, runs anywhere a modern JS engine does.**
 
-WebAssembly bindings for the Wickra evolutionary strategy search, compiled from
-Rust with [wasm-bindgen](https://wasm-bindgen.github.io/wasm-bindgen/). A
-`Darwin` is built from a spec JSON and driven by command JSONs over a JSON
-boundary, so a browser front-end runs against the exact same core as every other
-Wickra Darwin binding.
+Let visitors breed a strategy on their own machine: the chart is loaded, a slider sets the
+population, and no server has to pay for the backtests.
 
 ## Install
 
 ```bash
-npm install wickra-darwin-wasm
+npm install wickra-darwin-wasm     # wasm-pack's bundler build, for Vite or webpack
 ```
 
 ### Building from this repository (contributors)
 
 ```bash
-wasm-pack build --target web      # for a browser bundler
-wasm-pack build --target nodejs   # for node:test / Node.js
+wasm-pack build --target web      # a page without a bundler; it awaits init() first
 ```
-
-The output lands in `pkg/`.
 
 ## Quick start
 
+In a worker, because a search keeps its thread busy to the end:
+
 ```js
-import init, { Darwin } from "wickra-darwin-wasm";
+// search.worker.js
+import { Darwin } from "wickra-darwin-wasm";
 
-await init();
-
-const spec = JSON.stringify({
-  seed: 1, population: 8, generations: 3,
+const spec = {
+  seed: 1, population: 40, generations: 10, elitism: 1, top: 3,
   mutation_rate: 0.2, crossover_rate: 0.6, fitness: "sharpe",
   search_space: {
-    indicators: [{ name: "rsi", param_ranges: [{ min: 2, max: 30, step: 1 }] }],
-    rules: "single_threshold", max_conditions: 1,
+    indicators: [{ name: "rsi", param_ranges: [{ min: 2, max: 30 }] }],
+    rules: "single_threshold",
   },
-  elitism: 1, top: 5,
-});
-
-const data = {
-  BTCUSDT: [
-    { time: 1700000000, open: 100, high: 101, low: 99, close: 100.5, volume: 10 },
-  ],
 };
 
-const darwin = new Darwin(spec);
-const report = JSON.parse(darwin.command(JSON.stringify({ cmd: "evolve", data })));
-console.log(report.best);
+onmessage = ({ data: candles }) => {     // [{ time, open, high, low, close, volume }, ...]
+  const darwin = new Darwin(JSON.stringify(spec));
+  const report = JSON.parse(darwin.command(JSON.stringify({ cmd: "evolve", data: { CHART: candles } })));
+  darwin.free();
+  postMessage(report.best);              // fitness and StrategySpec of the three best
+};
 ```
 
-`command` mirrors `Darwin::command_json`: the commands are `set_spec`, `evolve`,
-`best` and `version`. An invalid spec throws; a command failure throws too.
-
-### Determinism
-
-The search runs single-threaded here — no rayon thread pool in a browser
-sandbox — which is byte-identical to the native, parallel run. A given seed
-produces the byte-identical report here and in every other binding: the exact
-cross-language golden invariant.
+Another `seed` is another search, the same `seed` the same one again, here and on a server.
+The constructor and `command` throw an `Error` that says what was wrong. The commands:
+[ARCHITECTURE.md](https://github.com/wickra-lib/wickra-darwin/blob/main/docs/ARCHITECTURE.md#the-command_json-seam).
 
 ## Benchmark
 
-Every binding forwards to the same data-driven Rust core, so what this one adds is
-the call overhead of wasm-bindgen, not a different result. The core's throughput is
-measured by the repository's benchmark suite and the nightly `bench.yml` run; the
-numbers, the machine and how to reproduce them are in the repository
-[BENCHMARKS.md](https://github.com/wickra-lib/wickra-darwin/blob/main/BENCHMARKS.md).
+The native engine gets its 122 000 to 448 000 backtests a second from all cores. In the
+browser it has one thread, and nobody has measured it there; begin with a small population
+([BENCHMARKS.md](https://github.com/wickra-lib/wickra-darwin/blob/main/BENCHMARKS.md)).
 
 ## Documentation
 
-The full guide, the spec reference and the API documentation live in the main
-repository and the documentation site:
-
-- **Repository:** <https://github.com/wickra-lib/wickra-darwin>
-- **Docs** (guides, spec reference, cookbook): <https://darwin.wickra.org>
 - **WebAssembly API page:** <https://darwin.wickra.org/api/wasm>
-- **Runnable example:** [`examples/wasm/`](https://github.com/wickra-lib/wickra-darwin/tree/main/examples/wasm)
-
-- The main project: <https://github.com/wickra-lib/wickra-darwin>
-- Documentation: <https://wickra.org>
-
-Wickra Darwin ships native bindings for Python, Node.js, WASM and Rust, plus a C ABI hub that any
-C-capable language (C, C++, C#, Go, Java, R) links against — all forwarding to the
-same data-driven, `unsafe`-forbidden Rust core.
+- **A page that shows the fitness of each generation:** [`examples/wasm/evolve.html`](https://github.com/wickra-lib/wickra-darwin/blob/main/examples/wasm/evolve.html)
+- **One thread or many, the same report:** [DETERMINISM.md](https://github.com/wickra-lib/wickra-darwin/blob/main/docs/DETERMINISM.md#parallel--sequential)
 
 ## Security
 

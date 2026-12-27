@@ -9,10 +9,10 @@ against the golden corpus; swap in your own spec and data folder.
 wickra-darwin --spec golden/specs/evolve_small.json --data golden/data
 ```
 
-The text output prints a `history:` line (one row per generation) and a ranked
-table `rank | fitness | gen | spec_hash | spec`. An empty table means no sampled
-genome traded on this data — see
-[EVOLUTION.md](EVOLUTION.md#degenerate-case-an-empty-hall-of-fame).
+The text output prints a ranked table `rank | fitness | gen | spec_hash | spec`, the
+spec cut after 48 characters, and below it `history:` with one row per generation. A
+fitness of 0 in every row means that no rule traded on this data — see
+[EVOLUTION.md](EVOLUTION.md#degenerate-case-a-search-in-which-nothing-trades).
 
 ## Get machine-readable output
 
@@ -61,8 +61,9 @@ AND several conditions:
 }
 ```
 
-The allowlist is `sma`, `ema`, `rsi`, `atr` (each takes one parameter). An unknown
-name, a wrong arity or a non-positive `step` is rejected at parse time.
+Any indicator that is computed from candles can stand there, with one range for each of
+its parameters; [GENOME.md](GENOME.md#the-search-space) has the rules. An unknown name, a
+wrong number of ranges or a `step` that is not positive is rejected when the spec is read.
 
 ## Drive it from another language
 

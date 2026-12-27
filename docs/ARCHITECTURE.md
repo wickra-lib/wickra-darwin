@@ -59,6 +59,20 @@ let mut darwin = Darwin::new(spec_json)?;      // parse + validate EvolveSpec
 let report = darwin.command_json(command)?;    // {"cmd":"evolve","data":{...}} -> EvolveReport JSON
 ```
 
+A handle keeps two things between commands: the spec, and the report of its last search.
+
+| Command | Answer |
+|---------|--------|
+| `{"cmd":"set_spec","spec":{...}}` | `{"ok":true}`; the last report stays. |
+| `{"cmd":"evolve","data":{"SYM":[candle, ...]}}` | the `EvolveReport`: `best` and `history`. A candle has `time`, `open`, `high`, `low`, `close` and `volume`. |
+| `{"cmd":"best","n":3}` | `{"best":[...]}`, the first `n` of the last report without searching again; all of them without `n`, an error before the first `evolve`. |
+| `{"cmd":"version"}` | `{"version":"..."}` |
+
+`Darwin::new("{}")` makes a handle without a spec, for a `set_spec` to follow. A command
+that cannot be answered is an `Err` in Rust and an exception in Python, Node.js and
+WebAssembly; over the C ABI, and so in C, C++, C#, Go, Java and R, it is the answer
+`{"ok":false,"error":"..."}`.
+
 Bindings never re-implement the loop, the PRNG or the fitness maths — they marshal
 strings in and out. That is what makes the search byte-identical across languages.
 

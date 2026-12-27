@@ -22,7 +22,7 @@ loop; the operators it calls live in [GENOME.md](GENOME.md) and the scoring in
   | `elitism`       | how many top genomes carry over unchanged (default 0). |
   | `top`           | how many ranked genomes the hall of fame keeps. |
 
-`evolve` rejects an empty universe and `generations == 0` with `BadSpec`.
+`evolve` rejects `generations == 0` with `BadSpec` and an empty universe with `Data`.
 
 ## The loop
 
@@ -50,16 +50,19 @@ loop; the operators it calls live in [GENOME.md](GENOME.md) and the scoring in
 - `best` — the hall of fame across all generations, ranked, truncated to `top`.
   Each `RankedStrategy { spec, fitness, generation, spec_hash }` is the genome as
   `StrategySpec` JSON plus where and how well it scored.
-- `history` — one `GenStats` per generation, for convergence plots.
+- `history` — one `GenStats` per scored generation, for convergence plots. The
+  initial population is generation 0, so there is one entry more than `generations`.
 
-## Degenerate case: an empty hall of fame
+## Degenerate case: a search in which nothing trades
 
-If no sampled genome ever trades — for example on smooth synthetic data where no
-threshold is crossed — every fitness is `NEG_INFINITY`, so `best` is empty and
-every `GenStats` reads `{ best: 0, mean: 0, worst: 0, evaluated: 0 }`. This is a
-**correct, deterministic** result, not a failure: the golden corpus uses exactly
-such a universe to pin the machinery and its determinism. Use varied data (a real
-series, or a synthetic path with genuine turning points) to get survivors.
+A genome whose rules never open a trade has a flat equity curve and scores 0, which
+is finite, so it is counted in `evaluated` and may enter the hall of fame. When every
+`fitness` in `best` is 0, no rule of the search traded: the data is shorter than the
+indicators' warmup, a threshold lies outside the indicator's range, or the indicator
+reads something other than candles (see [GENOME.md](GENOME.md#the-search-space)).
+
+`best` is empty, with `evaluated: 0` in every `GenStats`, only when no genome has a
+finite score at all (see [FITNESS.md](FITNESS.md#the-neg_infinity-floor)).
 
 ## See also
 

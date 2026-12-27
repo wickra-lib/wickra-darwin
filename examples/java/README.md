@@ -1,24 +1,25 @@
 # Wickra Darwin examples — Java
 
-Runnable Java examples for the [Wickra Darwin Java binding](../../bindings/java). The binding reaches the C ABI
-through the Foreign Function & Memory API (JDK 22+), so build the library once
-and point the JVM at it with `-Dnative.lib.dir`:
+`Evolve.java` holds spec, candles and search in one class and depends on the
+[Java binding](../../bindings/java) alone. Before the first run the engine is built and the
+binding installed into your local Maven repository:
 
 ```bash
 cargo build -p wickra-darwin-c --release
+mvn -f bindings/java/pom.xml -q install -DskipTests
 ```
 
 ## Run
 
-As the CI examples job runs it, from the repository root:
-
 ```bash
-mvn -f bindings/java/pom.xml -q install -DskipTests
-mvn -f examples/java/pom.xml -q compile exec:exec  -Dnative.lib.dir="$PWD/target/release"
+mvn -f examples/java/pom.xml -q compile exec:exec -Dnative.lib.dir="$PWD/target/release"
 ```
+
+The pom hands `--enable-native-access` and the folder of the engine to the JVM it starts,
+which `exec:java` could not do.
 
 ## The examples
 
 | Example | What it does |
 |---------|--------------|
-| `src/main/java/org/wickra/darwin/examples/Evolve.java` | A runnable example against this binding. |
+| `src/main/java/org/wickra/darwin/examples/Evolve.java` | Counts the generations by their `evaluated` and the winners by their `spec_hash`. |

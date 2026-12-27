@@ -1,26 +1,25 @@
 # Fuzzing Wickra Darwin
 
-[`cargo-fuzz`](https://rust-fuzz.github.io/book/cargo-fuzz.html) harnesses for the parsing and stateful entry points of Wickra Darwin. Fuzzing requires a nightly Rust toolchain; CI runs every target for 30 seconds on the family's pinned `nightly-2026-07-01`.
+A search space comes from the user: ranges that end before they start, a step of zero, an
+indicator without parameters. What passes the validation must be safe to sample, to cross
+and to run. These [cargo-fuzz](https://rust-fuzz.github.io/book/cargo-fuzz.html) targets
+look for a space that is not.
 
 ## Setup
 
 ```bash
 cargo install cargo-fuzz
-rustup toolchain install nightly-2026-07-01
+rustup toolchain install nightly-2026-07-01     # the date ci.yml pins
 ```
-
-The date is the family's fuzz nightly, pinned in `ci.yml`: a rolling `nightly`
-regressed with a codegen ICE unrelated to this code, so every repository moves
-the date together, on purpose.
 
 ## Targets
 
 | Target | What it exercises |
 | --- | --- |
-| `spec_parse` | The spec-parsing surface: arbitrary bytes are parsed as an `EvolveSpec` (JSON). |
-| `sample_spec` | Genome sampling: a parsed, validated `SearchSpace` is sampled with a seed-derived RNG. |
-| `crossover_mutate` | Crossover and mutation: two genomes sampled from a validated space are recombined and mutated. |
-| `evolve_run` | A full evolution run: a parsed spec (with population and generations clamped so the run stays cheap) drives `evolve` over a fixed tiny universe via the JSON command surface. |
+| `spec_parse` | Arbitrary bytes as an `EvolveSpec`. |
+| `sample_spec` | The first eight bytes are the seed, the rest is a `SearchSpace` to draw a genome from. |
+| `crossover_mutate` | Two genomes out of such a space, crossed and mutated. |
+| `evolve_run` | A whole search over three bars, with at most 16 candidates and four generations. |
 
 ## Run
 
@@ -32,12 +31,8 @@ cargo +nightly-2026-07-01 fuzz run --target x86_64-unknown-linux-gnu crossover_m
 cargo +nightly-2026-07-01 fuzz run --target x86_64-unknown-linux-gnu evolve_run
 ```
 
-Each run continues until a crash is found or it is interrupted. A short
-time-boxed smoke run is what CI does:
+They run until something breaks. CI gives each of them half a minute:
 
 ```bash
-cargo +nightly-2026-07-01 fuzz run --target x86_64-unknown-linux-gnu spec_parse -- -max_total_time=30
+cargo +nightly-2026-07-01 fuzz run --target x86_64-unknown-linux-gnu evolve_run -- -max_total_time=30
 ```
-
-The expectation for every target is that it never panics: malformed or
-adversarial input must surface as an `Err` or an in-band error, never a crash.

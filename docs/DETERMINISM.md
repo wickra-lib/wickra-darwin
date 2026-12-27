@@ -32,8 +32,8 @@ cargo test                          # default features (rayon)
 cargo test --no-default-features    # single-threaded
 ```
 
-produce the **same** blessed golden reports. The fuzzers and the golden replay run
-with `default-features = false` precisely to pin this equivalence.
+produce the **same** blessed golden reports. CI runs the Rust tests both ways, golden
+replay included, and the WebAssembly package is built without `rayon`.
 
 ## Cross-language byte-identity
 

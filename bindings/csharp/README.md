@@ -11,33 +11,30 @@
 
 ---
 
-**Part of the [Wickra ecosystem](#ecosystem): — for C#. `dotnet add package Wickra.Darwin` — prebuilt native library, no system dependencies.**
+**Evolutionary search for trading rules — for C#. `dotnet add package Wickra.Darwin` — prebuilt native library, no system dependencies.**
 
-.NET bindings for [`wickra-darwin`](https://github.com/wickra-lib/wickra-darwin)
-over the C ABI hub, via source-generated P/Invoke. Build a `Darwin` from a spec
-JSON, run a search and read back the report — the same protocol the CLI and every
-other binding speak, returning the same bytes.
+Which RSI period, which threshold, and is a MACD the better exit? Write the ranges down
+and let 64 candidates compete for twenty rounds, instead of nesting one `for` loop per
+parameter.
 
 ## Install
 
 ```bash
-dotnet add package Wickra.Darwin
+dotnet add package Wickra.Darwin     # .NET 8 or later
 ```
 
-The native library ships prebuilt per platform under `runtimes/<rid>/native/`,
-selected automatically. There is nothing to compile. Targets .NET 8 and later.
-
-Requires .NET 8+. The native library (`wickra_darwin`) must be resolvable on the
-loader path — `PATH` on Windows, `LD_LIBRARY_PATH` on Linux, `DYLD_LIBRARY_PATH`
-on macOS — or beside the assembly, where the bundled resolver finds it.
+The search engine is native code and comes with the package, one build per platform. For
+a checkout build it with `cargo build -p wickra-darwin-c --release`.
 
 ## Quick start
 
 ```csharp
+using System.Text.Json;
 using Wickra.Darwin;
 
 const string spec = """
 {"seed":7,"population":64,"generations":20,"fitness":"sharpe",
+ "mutation_rate":0.2,"crossover_rate":0.6,"elitism":1,
  "search_space":{
    "indicators":[
      {"name":"rsi",  "param_ranges":[{"min":5,"max":30,"step":1}]},
@@ -47,38 +44,43 @@ const string spec = """
    "rules":"single_threshold"}}
 """;
 
+static double Price(int i) => 100 + 10 * Math.Sin(i / 7.0);
+
+var candles = Enumerable.Range(0, 200).Select(i => new
+{
+    time = 1700000000 + i * 3600,
+    open = Math.Round(Price(i), 2),
+    high = Math.Round(Math.Max(Price(i), Price(i + 1)) + 1, 2),
+    low = Math.Round(Math.Min(Price(i), Price(i + 1)) - 1, 2),
+    close = Math.Round(Price(i + 1), 2),
+    volume = 10,
+});
+
 using var darwin = new Darwin(spec);
-string report = darwin.Command("""{"cmd":"evolve","data":{ … }}""");
+string report = darwin.Command(JsonSerializer.Serialize(
+    new { cmd = "evolve", data = new { BTCUSDT = candles } }));
+
+using var parsed = JsonDocument.Parse(report);
+JsonElement winner = parsed.RootElement.GetProperty("best")[0];
+Console.WriteLine(winner.GetProperty("fitness"));     // 0.67904327
+Console.WriteLine(winner.GetProperty("spec"));        // a StrategySpec, ready to run
 ```
 
-The search space is the indicator registry: any name `wickra-backtest` can
-execute can also be searched, with the parameters that name actually takes —
-`macd` wants three, `BollingerBands` two. A name the registry does not know is
-refused at construction rather than silently replaced.
-
-A search is reproducible from its seed alone: the same spec and the same data
-give the same winner, in this binding exactly as in the other nine.
+The spec is checked in the constructor, down to the number of ranges an indicator needs,
+three for `macd`; what does not fit is an `ArgumentException`. What `Command` takes is in
+[ARCHITECTURE.md](https://github.com/wickra-lib/wickra-darwin/blob/main/docs/ARCHITECTURE.md#the-command_json-seam).
 
 ## Benchmark
 
-Every binding forwards to the same data-driven Rust core, so what this one adds is
-the call overhead of `[LibraryImport]` P/Invoke over the C ABI, not a different result. The core's throughput is
-measured by the repository's benchmark suite and the nightly `bench.yml` run; the
-numbers, the machine and how to reproduce them are in the repository
-[BENCHMARKS.md](https://github.com/wickra-lib/wickra-darwin/blob/main/BENCHMARKS.md).
+64 genomes over ten symbols are scored at about 394 000 backtests a second, so twenty
+generations of them, 13 440 backtests, are a matter of some 35 ms
+([BENCHMARKS.md](https://github.com/wickra-lib/wickra-darwin/blob/main/BENCHMARKS.md)).
 
 ## Documentation
 
-The full guide, the spec reference and the API documentation live in the main
-repository and the documentation site:
-
-- **Repository:** <https://github.com/wickra-lib/wickra-darwin>
-- **Docs** (guides, spec reference, cookbook): <https://darwin.wickra.org>
-- **Runnable example:** [`examples/csharp/`](https://github.com/wickra-lib/wickra-darwin/tree/main/examples/csharp)
-
-Wickra Darwin ships native bindings for Python, Node.js, WASM and Rust, plus a C ABI hub that any
-C-capable language (C, C++, C#, Go, Java, R) links against — all forwarding to the
-same data-driven, `unsafe`-forbidden Rust core.
+- **C# API page:** <https://darwin.wickra.org/api/csharp>
+- **Example:** [`Program.cs`](https://github.com/wickra-lib/wickra-darwin/blob/main/examples/csharp/Evolve/Program.cs)
+- **Sharpe, PnL or Calmar:** [FITNESS.md](https://github.com/wickra-lib/wickra-darwin/blob/main/docs/FITNESS.md)
 
 ## Security
 

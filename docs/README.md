@@ -1,7 +1,7 @@
 # Documentation
 
-These pages are the guides that live beside the code, because they describe how
-this repository behaves and have to change in the same commit the behaviour does.
+What a search does between the seed and the winner. To install a package and run a first
+one, go to [darwin.wickra.org](https://darwin.wickra.org).
 
 | Page | What it answers |
 |------|-----------------|
@@ -9,34 +9,18 @@ this repository behaves and have to change in the same commit the behaviour does
 | [EVOLUTION.md](EVOLUTION.md) | The loop: seeding, selection, mutation, crossover, elitism |
 | [FITNESS.md](FITNESS.md) | Which metric of a backtest is maximised, and what each one rewards |
 | [DETERMINISM.md](DETERMINISM.md) | Why the same seed yields the same winner, in every language |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | The internals: how a candidate is scored and a generation is formed |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | The modules of the core, and the four commands a `Darwin` takes |
 | [Cookbook.md](Cookbook.md) | Worked searches |
 
-The API reference for each language is generated from the source rather than
-committed here — `cargo doc` for Rust, the `.d.ts` beside the Node binding, the
-docstrings in the Python module, the C header. Keeping a second copy in this
-repository would drift from the code that generates it, and a reader opening
-`docs/` would have no way to tell which copy was current.
-
-The engine each candidate is scored with documents itself at
-<https://github.com/wickra-lib/wickra-backtest>, and the indicator library the
-search space is drawn from at <https://docs.wickra.org>.
-
-What stays here is what a generator cannot produce: the meaning of a field, the
-reason a case is refused rather than answered, and the worked examples.
-
-Elsewhere in the repository:
-
-- [`../ARCHITECTURE.md`](../ARCHITECTURE.md) — the crate and binding layout
-- [`../BENCHMARKS.md`](../BENCHMARKS.md) — what is measured and how
-- [`../golden/README.md`](../golden/README.md) — the cross-language corpus and how to re-bless it
-- [`../CONTRIBUTING.md`](../CONTRIBUTING.md) — how to build, test and propose a change
-- [`../THREAT_MODEL.md`](../THREAT_MODEL.md) — what the search does and does not touch
+How a candidate's orders are filled is the business of
+[wickra-backtest](https://github.com/wickra-lib/wickra-backtest), and what an indicator
+computes is on its page at [docs.wickra.org](https://docs.wickra.org/Indicators-Overview).
+The crates and bindings are laid out in [`../ARCHITECTURE.md`](../ARCHITECTURE.md), the
+measured figures in [`../BENCHMARKS.md`](../BENCHMARKS.md).
 
 ## Editing the docs
 
-The documentation site is a separate git repository at
-`https://github.com/wickra-lib/wickra-darwin-site`. Open a pull request there to
-propose changes; the site is built with VitePress and deploys to
-`darwin.wickra.org`. The files in this directory change in the same commit as
-the code they describe.
+The order in which random numbers are drawn is part of what `EVOLUTION.md` and `GENOME.md`
+describe. A change to it changes every report in [`../golden/`](../golden/README.md), so
+page, code and blessed reports go into one pull request. The pages of darwin.wickra.org are
+in [wickra-darwin-site](https://github.com/wickra-lib/wickra-darwin-site).

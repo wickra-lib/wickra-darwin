@@ -28,5 +28,8 @@ darwin <- wkdarwin_new(spec)
 report <- wkdarwin_command(darwin, cmd)
 
 cat(sprintf("wickra-darwin %s\n", wkdarwin_version()))
-n_gen <- length(gregexpr('"generation"', report)[[1]])
-cat(sprintf("generations: %d\n", n_gen))
+# Each entry of `history` has an `evaluated`, each one of `best` a `spec_hash`;
+# both have a `generation`.
+count <- function(key) lengths(regmatches(report, gregexpr(key, report, fixed = TRUE)))
+cat(sprintf("generations: %d\n", count('"evaluated"')))
+cat(sprintf("hall of fame: %d\n", count('"spec_hash"')))

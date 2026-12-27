@@ -1,9 +1,10 @@
 # Wickra Darwin — C / C++ examples
 
-The Wickra Darwin C ABI is a single shared/static library plus a generated header
-([`bindings/c/include/wickra_darwin.h`](../../bindings/c/include/wickra_darwin.h)). Any C-capable
-language links against the same artifact; these examples show the plain-C path
-and, through [`wickra_darwin.hpp`](../../bindings/c/include/wickra_darwin.hpp), the C++ one.
+`evolve.c` is a whole program around one search: a spec, sixteen bars, a report. It uses
+nothing but [`wickra_darwin.h`](../../bindings/c/include/wickra_darwin.h) and the C
+library. `evolve.cpp` does it with
+[`wickra_darwin.hpp`](../../bindings/c/include/wickra_darwin.hpp), and the buffer, the
+second call and the clean-up are gone from the code.
 
 ## Build the library
 
@@ -12,16 +13,6 @@ From the workspace root:
 ```sh
 cargo build -p wickra-darwin-c --release
 ```
-
-This produces, in `target/release/`:
-
-| Platform | Shared library | Link target |
-|----------|----------------|-------------|
-| Linux    | `libwickra_darwin.so`     | `-lwickra_darwin` |
-| macOS    | `libwickra_darwin.dylib`  | `-lwickra_darwin` |
-| Windows (MSVC) | `wickra_darwin.dll` | `wickra_darwin.dll.lib` (import lib) |
-
-A static library (`libwickra_darwin.a` / `wickra_darwin.lib`) is emitted alongside.
 
 ## Build and run the examples
 
@@ -48,12 +39,13 @@ gcc examples/c/evolve.c -I bindings/c/include target/release/wickra_darwin.dll -
 
 | Example | What it does |
 |---------|--------------|
-| `evolve.c` | A runnable C example: evolve strategy specs over a small deterministic |
-| `evolve.cpp` | A runnable C++ example: evolve strategy specs over a small deterministic universe and print the search summary. |
+| `evolve.c` | Prints the version and how many bytes the report has. |
+| `evolve.cpp` | Prints the same; whatever goes wrong ends up in one `catch`. |
+| `batch_search_test.c` | A test: the same seed twice gives the same report, and `Macd` can be searched with its three parameters. |
+| `golden_test.c` | A test: the five reports of [`golden/`](../../golden), byte for byte. |
 
 ## Usage shape
 
-Every call follows the same handle discipline: construct from a spec JSON, drive
-with command JSON, read the response, free the handle exactly once. `wickra_darwin.h` is
-the whole contract; the C++ header, where one ships, wraps the handle in a
-move-only RAII type. See [`bindings/c/README.md`](../../bindings/c/README.md).
+To search again on new candles keep the handle and send another `evolve`; the spec stays.
+For another spec send `set_spec` first. Both are in
+[`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md#the-command_json-seam).

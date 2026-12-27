@@ -11,39 +11,28 @@
 
 ---
 
-**Part of the [Wickra ecosystem](#ecosystem): — for C / C++. `cargo build -p wickra-darwin-c --release` — a prebuilt shared/static library plus a generated `wickra_darwin.h`, no system dependencies.**
+**Evolutionary search for trading rules — for C / C++. `cargo build -p wickra-darwin-c --release` — a prebuilt shared/static library plus a generated `wickra_darwin.h`, no system dependencies.**
 
-The C ABI hub for Wickra Darwin. It builds as a `cdylib` and a `staticlib` and
-exposes a tiny JSON-over-C surface that every C-capable language (C, C++, C#, Go,
-Java, R) links against. The whole evolutionary search lives in the Rust core;
-this layer only marshals JSON strings across the boundary, so a fixed seed yields
-the byte-identical search in every language.
+A strategy search as a library call: candles and the ranges to search go in as one string,
+the best rules come back as another. In between the library keeps every core busy, and
+your program needs no thread of its own.
 
 ## Install
 
-Grab the prebuilt header + library for your platform from the
-[GitHub releases](https://github.com/wickra-lib/wickra-darwin/releases) — each archive
-has `wickra_darwin.h`, the C++ wrapper where the binding ships one, and the shared/static
-library — or build from source:
-
 ```bash
-cargo build -p wickra-darwin-c --release
-# -> target/release/libwickra_darwin.{so,dylib} or wickra_darwin.dll (+ import lib) + a staticlib
+# wickra-darwin-c-<target>.tar.gz with header, shared and static library:
+#   https://github.com/wickra-lib/wickra-darwin/releases
 ```
 
-Then compile against the header and link the library.
+C++ has a header more in the repository,
+[`wickra_darwin.hpp`](https://github.com/wickra-lib/wickra-darwin/blob/main/bindings/c/include/wickra_darwin.hpp):
+`wickra::Darwin` frees its handle itself and throws `wickra::DarwinError`.
 
 ### Building from this repository (contributors)
 
 ```bash
-cargo build -p wickra-darwin-c --release
-```
-
-This produces `wickra_darwin.{dll,so,dylib}` (and a static library) under
-`target/release/`. The header is committed at
-[`include/wickra_darwin.h`](https://github.com/wickra-lib/wickra-darwin/blob/main/bindings/c/include/wickra_darwin.h) and regenerated with:
-
-```bash
+cargo build -p wickra-darwin-c --release      # into target/release/
+# after a change to the ABI; CI compares the header with the committed one
 cbindgen --config cbindgen.toml --crate wickra-darwin-c --output include/wickra_darwin.h
 ```
 
@@ -126,46 +115,27 @@ int32_t       wickra_darwin_command(WickraDarwin *handle, const char *cmd_json,
 const char   *wickra_darwin_version(void);                /* static NUL string */
 ```
 
-- `wickra_darwin_new` takes a spec JSON (`"{}"` defers configuration to a later
-  `set_spec` command); it returns `NULL` on a null / non-UTF-8 / invalid spec.
-- `wickra_darwin_command` applies a command envelope (`{"cmd":"...", ...}` —
-  `set_spec`, `evolve`, `best`, `version`) and uses the classic two-call
-  length-out protocol: call with `out = NULL`, `cap = 0` to learn the response
-  length, then allocate `len + 1` and call again. A negative return is an
-  unusable argument (`-1` null, `-2` non-UTF-8) or a caught panic (`-3`); a
-  non-negative return is the response length. Domain errors come back **in-band**
-  as `{"ok":false,"error":...}` JSON.
-- `wickra_darwin_version` returns a static version string (do not free).
+A search costs time, so the program above asks twice and searches once: the first call runs
+`evolve` and returns the length of the report, the second one, with the same command, only
+copies it. Change a single byte of the command in between and it is a new search. A length
+below zero is `-1` for a null pointer, `-2` for a command that is not UTF-8 and `-3` for a
+panic that was caught.
 
-### Determinism
-
-The search's PRNG lives only in the Rust core; this binding forwards the command
-string verbatim, so an `evolve` with a fixed seed produces the byte-identical
-report here and in every other Wickra Darwin binding.
+`{"cmd":"best","n":1}` afterwards returns the winner alone, from memory. A command that
+fails is answered with `{"ok":false,"error":...}`; all four commands are in
+[ARCHITECTURE.md](https://github.com/wickra-lib/wickra-darwin/blob/main/docs/ARCHITECTURE.md#the-command_json-seam).
 
 ## Benchmark
 
-Every binding forwards to the same data-driven Rust core, so what this one adds is
-the call overhead of the C ABI itself, not a different result. The core's throughput is
-measured by the repository's benchmark suite and the nightly `bench.yml` run; the
-numbers, the machine and how to reproduce them are in the repository
+About 122 000 backtests a second for 16 genomes on three symbols, 448 000 for 256 genomes
+on ten, with every core at work:
 [BENCHMARKS.md](https://github.com/wickra-lib/wickra-darwin/blob/main/BENCHMARKS.md).
 
 ## Documentation
 
-The full guide, the spec reference and the API documentation live in the main
-repository and the documentation site:
-
-- **Repository:** <https://github.com/wickra-lib/wickra-darwin>
-- **Docs** (guides, spec reference, cookbook): <https://darwin.wickra.org>
-- **Runnable example:** [`examples/c/`](https://github.com/wickra-lib/wickra-darwin/tree/main/examples/c)
-
-- The main project: <https://github.com/wickra-lib/wickra-darwin>
-- Documentation: <https://wickra.org>
-
-Wickra Darwin ships native bindings for Python, Node.js, WASM and Rust, plus a C ABI hub that any
-C-capable language (C, C++, C#, Go, Java, R) links against — all forwarding to the
-same data-driven, `unsafe`-forbidden Rust core.
+- **C and C++ API page:** <https://darwin.wickra.org/api/c>
+- **Examples:** [`evolve.c` and `evolve.cpp`](https://github.com/wickra-lib/wickra-darwin/tree/main/examples/c)
+- **What a search space may hold:** [GENOME.md](https://github.com/wickra-lib/wickra-darwin/blob/main/docs/GENOME.md)
 
 ## Security
 

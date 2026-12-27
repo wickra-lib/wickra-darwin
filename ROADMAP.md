@@ -2,7 +2,7 @@
 
 Pre-1.0. Direction, not dated commitments.
 
-## 0.1.x
+## Shipped
 
 - The evolutionary core (`wickra-darwin-core`): population, mutation, crossover, fitness.
 - The `wickra-darwin` CLI.

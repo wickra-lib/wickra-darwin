@@ -44,8 +44,12 @@ public final class Evolve {
         try (Darwin darwin = new Darwin(SPEC)) {
             String report = darwin.command(evolveCommand());
             System.out.printf("wickra-darwin %s%n", Darwin.version());
-            long generations = report.split("\"generation\"", -1).length - 1;
+            // Each entry of `history` has an `evaluated`, each one of `best` a
+            // `spec_hash`; both have a `generation`.
+            int generations = report.split("\"evaluated\"", -1).length - 1;
+            int winners = report.split("\"spec_hash\"", -1).length - 1;
             System.out.printf("generations: %d%n", generations);
+            System.out.printf("hall of fame: %d%n", winners);
         }
     }
 }

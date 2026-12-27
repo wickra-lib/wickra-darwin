@@ -17,7 +17,7 @@
 [![R-universe](https://raw.githubusercontent.com/wickra-lib/.github/main/profile/badges/wickra-darwin/r-universe.svg)](https://wickra-lib.r-universe.dev)
 [![License: MIT OR Apache-2.0](https://raw.githubusercontent.com/wickra-lib/.github/main/profile/badges/wickra-darwin/license.svg)](#license)
 [![OpenSSF Scorecard](https://raw.githubusercontent.com/wickra-lib/.github/main/profile/badges/wickra-darwin/scorecard.svg)](https://scorecard.dev/viewer/?uri=github.com/wickra-lib/wickra-darwin)
-[![OpenSSF Best Practices](https://raw.githubusercontent.com/wickra-lib/.github/main/profile/badges/wickra-darwin/best-practices.svg)](https://www.bestpractices.dev)
+[![OpenSSF Best Practices](https://raw.githubusercontent.com/wickra-lib/.github/main/profile/badges/wickra-darwin/best-practices.svg)](https://www.bestpractices.dev/projects/18840)
 [![Build provenance](https://raw.githubusercontent.com/wickra-lib/.github/main/profile/badges/wickra-darwin/provenance.svg)](https://github.com/wickra-lib/wickra-darwin/attestations)
 [![Docs](https://raw.githubusercontent.com/wickra-lib/.github/main/profile/badges/wickra-darwin/docs.svg)](https://darwin.wickra.org)
 [![Verified across 10 languages](https://raw.githubusercontent.com/wickra-lib/.github/main/profile/badges/wickra-darwin/verified.svg)](golden/)
@@ -28,15 +28,15 @@
 — mutates and crosses JSON strategy specs to brute-force alpha across the whole
 indicator registry.**
 
-> **▶ Live demos:** the backtester compiled to WebAssembly, an equity curve building bar by bar — **[backtest-live.wickra.org](https://backtest-live.wickra.org)**;
-> one StrategySpec side by side in Python, Rust, JS and Go — **[playground.wickra.org](https://playground.wickra.org)**;
-> all 515 indicators of the core over a real Binance feed — **[live.wickra.org](https://live.wickra.org)**. Zero backend, all of them.
+You name the indicators, the range of each parameter and a goal; Darwin breeds trading
+rules from them, generation after generation. What it breeds is the
+[`StrategySpec`](https://github.com/wickra-lib/wickra-backtest) JSON that
+`wickra-backtest` runs, so a winner is a strategy you can run, read and edit, not a set of
+weights.
 
-**Part of the [Wickra ecosystem](#ecosystem):** the same data-driven core and ten-language binding surface also power [wickra-exchange](https://github.com/wickra-lib/wickra-exchange), [wickra-backtest](https://github.com/wickra-lib/wickra-backtest), [wickra-terminal](https://github.com/wickra-lib/wickra-terminal) and 20 more — see [the full list](https://github.com/wickra-lib).
-the same [`StrategySpec`](https://github.com/wickra-lib/wickra-backtest) that
-`wickra-backtest` runs — mutation and crossover over that JSON genome, scored by
-the O(1)-per-tick engine, so the search evaluates candidates orders of magnitude
-faster than pandas-based tooling.
+Your language and its first search: **[darwin.wickra.org](https://darwin.wickra.org)**. The
+indicators a rule may use have a page each in the
+[catalogue](https://docs.wickra.org/Indicators-Overview).
 
 Wickra Darwin is one data-driven core, `wickra-darwin-core`: a population of
 `StrategySpec` genomes is evolved with genetic operators (mutation + crossover
@@ -62,17 +62,20 @@ let spec: EvolveSpec = serde_json::from_str(r#"{
         ],
         "rules": "single_threshold"
     },
-    "population": 64, "generations": 20, "fitness": "sharpe", "seed": 42
+    "population": 64, "generations": 20, "fitness": "sharpe", "seed": 42,
+    "mutation_rate": 0.2, "crossover_rate": 0.6
 }"#)?;
 
+// data: BTreeMap<String, Vec<wickra_backtest::Candle>>, one series per symbol
 let report = evolve(&data, &spec)?;   // same seed, same winner, every time
 ```
 
 ## Status
 
-**0.2.3 — the current release.** The evolutionary core, the reference CLI, the
-ten-language binding surface, the golden corpus and the full CI matrix are in
-place.
+**0.2.4 — the current release.** A rule may use every indicator that is computed from
+candles, with all of its parameters, from any of the ten languages. The command line tool alone comes
+with `cargo install wickra-darwin`; [ROADMAP.md](ROADMAP.md) has what is done and what is
+open.
 
 ## Documentation
 
@@ -94,11 +97,15 @@ mutation and crossover rates, a `fitness` objective (`sharpe` / `pnl` /
    `StrategySpec` genomes from the search space;
 2. scores every genome by running it through the `wickra-backtest` engine and
    reducing the equity curve to the chosen fitness value;
-3. ranks the population, keeps the elite, and breeds the next generation with
-   crossover and mutation drawn from the same PRNG;
+3. ranks the population, carries the best `elitism` genomes over (none unless you
+   ask), and breeds the rest of the next generation with crossover and mutation
+   drawn from the same PRNG;
 4. repeats for `generations` rounds and returns an `EvolveReport` — the hall of
    fame (best genomes, ranked by fitness then `spec_hash`) plus per-generation
    statistics.
+
+A genome is scored on every symbol you hand over, and its fitness is the mean. A
+rule that never trades scores 0.
 
 ## Determinism
 
@@ -115,6 +122,8 @@ byte-identical by construction (each genome is scored independently).
 ```bash
 # Evolve over a folder of candle CSVs and print the ranked hall of fame.
 wickra-darwin --spec golden/specs/evolve_small.json --data golden/data
+# rank | fitness  | gen | spec_hash        | spec
+#    1 |   0.4071 |   4 | 5ab9c5855a8148bf | {"entry":{"gt":["rsi",9.2186275]},"exit":{"lt":[
 
 # Emit the full EvolveReport as JSON (hall of fame + per-generation history).
 wickra-darwin --spec golden/specs/evolve_small.json --data golden/data --format json
@@ -125,22 +134,30 @@ wickra-darwin --spec golden/specs/evolve_small.json --data golden/data --seed 42
 
 ## Use in any language
 
-The same handle + `command_json` + `version` surface ships for Rust, Python,
-Node.js, WASM, and — over a C ABI hub — C, C++, C#, Go, Java and R. Each binding
-passes the command string through verbatim, so the `EvolveReport` they return is
-identical.
+The search of the quick start, from Python. It finds the same winner, because the random
+numbers are drawn in the core and not in Python:
 
 ```python
-import json
+import csv, json
+from pathlib import Path
 from wickra_darwin import Darwin
 
-spec = open("golden/specs/evolve_small.json").read()
-data = json.load(open("universe.json"))  # {"SYM": [{"time":..,"open":..,...}, ...]}
-report = json.loads(Darwin(spec).command(json.dumps({"cmd": "evolve", "data": data})))
-print(report["best"][0]["spec_hash"] if report["best"] else "no survivors")
+def bars(path):
+    with open(path, newline="") as f:
+        return [{k: json.loads(v) for k, v in row.items()} for row in csv.DictReader(f)]
+
+data = {p.stem: bars(p) for p in Path("golden/data").glob("*.csv")}
+darwin = Darwin(Path("golden/specs/evolve_small.json").read_text())
+report = json.loads(darwin.command(json.dumps({"cmd": "evolve", "data": data})))
+print(report["best"][0]["spec_hash"])    # 5ab9c5855a8148bf
 ```
 
-See [`examples/`](examples/) for the same program in all ten languages.
+How to install it and what comes next: [Python](bindings/python/README.md),
+[Node.js](bindings/node/README.md), [WebAssembly](bindings/wasm/README.md),
+[C and C++](bindings/c/README.md), [C#](bindings/csharp/README.md),
+[Go](bindings/go/README.md), [Java](bindings/java/README.md), [R](bindings/r/README.md);
+the crate is `wickra-darwin-core`. The programs in [`examples/`](examples/) search five
+generations over sixteen bars.
 
 ## Project layout
 
@@ -167,8 +184,8 @@ cargo build --workspace --all-features                 # Rust core + CLI + C ABI
 R CMD INSTALL bindings/r                               # R
 ```
 
-The C-ABI consumers (C/C++, C#, Go, Java, R) need the C ABI library first —
-`cargo build --release -p wickra-darwin-c` — on the loader path.
+C#, Go, Java and R reach the search through the C library: build that one first
+(`cargo build --release -p wickra-darwin-c`) and let the loader find it.
 
 ## Testing
 
@@ -178,21 +195,15 @@ cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo fmt --all --check
 ```
 
-Every binding replays the same golden searches from [`golden/`](golden/) and must
-produce the identical bytes; that corpus is the cross-language contract, not a
-per-language approximation. `python scripts/check_binding_surface.py` asserts the
-ten surfaces stayed in step.
+Five searches in [`golden/`](golden/), which between them use every rule grammar and every
+objective, are run again by each binding over six symbols, and the report has to match the
+stored one to the byte. `python scripts/check_binding_surface.py` asserts the ten surfaces stayed in step.
 
 ## Requirements
 
-- **Rust 1.86+** — the workspace MSRV; the Node binding needs **Rust 1.88**.
-- **Python 3.9+** — the Python binding.
-- **Node 22+** — the Node binding.
-- **Go 1.23+** — the Go binding.
-- **Java 22+** — the Java binding.
-- **R 4.1+** — the R package.
-- **.NET 8+** — the C# binding.
-- A **C11 / C++17** compiler with CMake for the C and C++ examples.
+The workspace builds with Rust 1.86, its Node.js binding with 1.88. To use a published
+package you need Python 3.9, Node.js 22, Go 1.23, Java 22, .NET 8 or R 4.1, or anything
+newer. The C and C++ examples want CMake and a C11 / C++17 compiler.
 
 Darwin depends on `wickra-backtest` for the engine it scores candidates with and
 for the name -> indicator registry the search space is drawn from, and on
@@ -200,44 +211,23 @@ for the name -> indicator registry the search space is drawn from, and on
 
 ## Benchmarks
 
-The headline figure is **backtests per second** — the rate at which the loop
-scores candidate specs through the `wickra-backtest` engine. See
-[BENCHMARKS.md](BENCHMARKS.md); reproduce with `cargo bench -p darwin-bench`.
+One backtest is one genome over one symbol. Sixteen genomes on three symbols run at about
+122 000 a second, 256 genomes on ten symbols at about 448 000: the larger the search, the
+less the breeding between the generations weighs. All twelve sizes are in
+[BENCHMARKS.md](BENCHMARKS.md); reproduce them with `cargo bench -p darwin-bench`.
 
 ## Ecosystem
 
-Part of the [Wickra](https://github.com/wickra-lib/wickra) family — each one a
-data-driven core with a CLI and the same ten-language binding surface:
+Every candidate is run by [**wickra-backtest**](https://github.com/wickra-lib/wickra-backtest)
+on the indicators of [**wickra**](https://github.com/wickra-lib/wickra). A winner is a
+spec these two take as it is:
 
-- [**wickra**](https://github.com/wickra-lib/wickra) — main library (Rust core + Python / Node.js / WASM bindings + a C ABI for C / C++ / C# / Go / Java / R)
-- [**wickra-playground**](https://github.com/wickra-lib/wickra-playground) — a polyglot strategy playground: one StrategySpec live side by side in Python, Rust, JS and Go, entirely in the browser
-- [**wickra-exchange**](https://github.com/wickra-lib/wickra-exchange) — unified market-data + execution across ten crypto exchanges
-- [**wickra-backtest**](https://github.com/wickra-lib/wickra-backtest) — event-driven backtester over the Wickra core
-- [**wickra-terminal**](https://github.com/wickra-lib/wickra-terminal) — the trading terminal: a TUI and a browser renderer over the stack
-- [**wickra-xray**](https://github.com/wickra-lib/wickra-xray) — market-microstructure explorer: footprint, order-book heatmap, liquidation map, funding/OI divergence
-- [**wickra-radar**](https://github.com/wickra-lib/wickra-radar) — perp-universe alert radar: OI delta, funding flip, book imbalance, liquidation clusters, OI/price divergence
-- [**wickra-copilot**](https://github.com/wickra-lib/wickra-copilot) — local market copilot grounded in real order-book, liquidation and funding microstructure
-- [**wickra-shazam**](https://github.com/wickra-lib/wickra-shazam) — match an asset's current microstructure fingerprint against its entire history
-- [**wickra-benchmark**](https://github.com/wickra-lib/wickra-benchmark) — reproducible, golden-verified benchmark suite — recompute any (strategy, dataset, report) in ten languages and confirm it byte-for-byte
-- [**wickra-strategy-ci**](https://github.com/wickra-lib/wickra-strategy-ci) — Jest for trading strategies: golden-pin the report, catch regressions in CI, property-test against fuzzed data
-- [**wickra-verify**](https://github.com/wickra-lib/wickra-verify) — confirm or refute a claimed backtest report against its strategy and data, in ten languages
-- [**wickra-proof**](https://github.com/wickra-lib/wickra-proof) — Proof-of-Backtest: deterministic (spec, data) → report + blake3 hash, recomputable byte-for-byte in ten languages
-- [**wickra-zk**](https://github.com/wickra-lib/wickra-zk) — prove a backtest zero-knowledge — on-chain-verifiable performance without revealing the data or the strategy
-- [**wickra-impact**](https://github.com/wickra-lib/wickra-impact) — the backtester that knows you would have moved the market: agent-based fills on the real historical L2 order book
-- [**wickra-gym**](https://github.com/wickra-lib/wickra-gym) — a Gymnasium-compatible, microstructure-aware backtest environment with O(1) steps for deterministic RL rollouts
-- [**wickra-feature-store**](https://github.com/wickra-lib/wickra-feature-store) — OHLCV and microstructure streams into ML-ready feature matrices over 495 O(1) streaming indicators
-- [**wickra-genome**](https://github.com/wickra-lib/wickra-genome) — a vector database of the whole market: every asset a live vector over the indicator registry, for similarity search, clustering and anomaly detection
-- [**wickra-timemachine**](https://github.com/wickra-lib/wickra-timemachine) — scrub the whole market like a video — every symbol, full order book, rewound to any moment via deterministic re-fold
-- [**wickra-synth**](https://github.com/wickra-lib/wickra-synth) — deterministic synthetic market microstructure: OHLCV, order book, trades and funding from a single seed
-- [**wickra-compile**](https://github.com/wickra-lib/wickra-compile) — compile a strategy spec into a standalone deployable: a WASM module, a self-contained binary, or a `no_std` artifact
-- [**wickra-embed**](https://github.com/wickra-lib/wickra-embed) — allocation-free, `no_std` streaming indicators for bare-metal and HFT, byte-for-byte identical to the core
-- [**wickra-pico**](https://github.com/wickra-lib/wickra-pico) — the O(1) indicator core running bare-metal on a $5 Raspberry Pi Pico — the LED blinks on the EMA cross
+- [**wickra-strategy-ci**](https://github.com/wickra-lib/wickra-strategy-ci) — pins its
+  report, so that a later change to the spec or the engine shows in CI.
+- [**wickra-compile**](https://github.com/wickra-lib/wickra-compile) — builds it into a
+  Rust project of its own, native or for WebAssembly.
 
-The screener's own guides live in [`docs/`](docs/) beside the code; its site,
-with the in-browser demo and the benchmark figures, is at
-[screener.wickra.org](https://screener.wickra.org). The indicator library's
-reference is at [docs.wickra.org](https://docs.wickra.org) and the org landing
-page at [wickra.org](https://wickra.org).
+What else there is: [github.com/wickra-lib](https://github.com/wickra-lib).
 
 ## Contributing
 

@@ -11,20 +11,15 @@
 
 ---
 
-**Part of the [Wickra ecosystem](#ecosystem): — for Java. `org.wickra:wickra-darwin` — prebuilt native library inside the jar, no JNI, no system dependencies.**
+**Evolutionary search for trading rules — for Java. `org.wickra:wickra-darwin` — prebuilt native library inside the jar, no JNI, no system dependencies.**
 
-JVM bindings for the Wickra evolutionary strategy search over its C ABI hub,
-using the Foreign Function & Memory API (FFM / Panama). A `Darwin` is built from
-a spec JSON and driven over a JSON boundary, so the result is byte-identical to
-every other Wickra Darwin binding.
+For a strategy that has to survive its worst month: search for the best Calmar ratio,
+return over the deepest drawdown, and get rules your backtester can load, not a black box.
 
 ## Requirements
 
-- JDK 22+ (the FFM API is stable since Java 22). Run with
-  `--enable-native-access=ALL-UNNAMED`.
-- The native C ABI library, built by `cargo build -p wickra-darwin-c`.
-  The binding loads it from the directory named by the `native.lib.dir` system
-  property (the Maven build points it at the workspace `target/debug`).
+**JDK 22 or later**, because the engine is called through the Foreign Function & Memory
+API. Start the JVM with `--enable-native-access=ALL-UNNAMED`.
 
 ## Install
 
@@ -34,76 +29,74 @@ Maven:
 <dependency>
   <groupId>org.wickra</groupId>
   <artifactId>wickra-darwin</artifactId>
-  <version>0.2.3</version>
+  <version>0.2.4</version>
 </dependency>
 ```
 
 Gradle:
 
 ```kotlin
-implementation("org.wickra:wickra-darwin:0.2.3")
+implementation("org.wickra:wickra-darwin:0.2.4")
 ```
 
-The native library ships prebuilt per platform inside the jar and is
-extracted automatically on first use. There is nothing to compile.
+The engine travels in the jar and is unpacked when `Darwin` is first used; with
+`-Dnative.lib.dir=<dir>` the JVM takes the one in that folder instead. In a checkout
+`cargo build -p wickra-darwin-c` puts it into `target/debug`, where `mvn test` looks.
 
 ## Quick start
 
 ```java
+import java.util.Locale;
+import java.util.StringJoiner;
 import org.wickra.darwin.Darwin;
 
-String spec = "{\"seed\":1,\"population\":8,\"generations\":3,"
-    + "\"mutation_rate\":0.2,\"crossover_rate\":0.6,\"fitness\":\"sharpe\","
-    + "\"search_space\":{\"indicators\":[{\"name\":\"rsi\",\"param_ranges\":"
-    + "[{\"min\":2,\"max\":30,\"step\":1}]}],\"rules\":\"single_threshold\","
-    + "\"max_conditions\":1},\"elitism\":1,\"top\":5}";
+public class Search {
+    static double price(int i) {
+        return 100 + 10 * Math.sin(i / 7.0);
+    }
 
-try (Darwin darwin = new Darwin(spec)) {
-    String data = "{\"BTCUSDT\":[{\"time\":1700000000,\"open\":100,\"high\":101,"
-        + "\"low\":99,\"close\":100.5,\"volume\":10}]}";
-    String response = darwin.command("{\"cmd\":\"evolve\",\"data\":" + data + "}");
-    System.out.println(response);
+    public static void main(String[] args) {
+        String spec = """
+            {"seed":1,"population":40,"generations":10,"elitism":1,"top":3,
+             "mutation_rate":0.2,"crossover_rate":0.6,"fitness":"calmar",
+             "search_space":{
+               "indicators":[{"name":"rsi","param_ranges":[{"min":2,"max":30}]}],
+               "rules":"single_threshold"}}""";
+
+        StringJoiner bars = new StringJoiner(",", "[", "]");
+        for (int i = 0; i < 200; i++) {
+            double a = price(i), b = price(i + 1);
+            bars.add(String.format(Locale.ROOT,
+                "{\"time\":%d,\"open\":%.2f,\"high\":%.2f,\"low\":%.2f,\"close\":%.2f,\"volume\":10}",
+                1700000000L + i * 3600L, a, Math.max(a, b) + 1, Math.min(a, b) - 1, b));
+        }
+
+        try (Darwin darwin = new Darwin(spec)) {
+            darwin.command("{\"cmd\":\"evolve\",\"data\":{\"BTCUSDT\":" + bars + "}}");
+            System.out.println(darwin.command("{\"cmd\":\"best\",\"n\":1}"));   // "fitness":720.35496242
+        }
+    }
 }
 ```
 
-### Surface
-
-- **`new Darwin(specJson)`** — build a search handle (`"{}"` defers to a later
-  `set_spec`). Throws `IllegalArgumentException` on an invalid spec.
-- **`command(cmdJson)`** — apply a command envelope (`{"cmd":"...", ...}`) and
-  return the response JSON. Commands: `set_spec`, `evolve`, `best`, `version`.
-- **`Darwin.version()`** — the library version.
-- **`close()`** — free the native handle (try-with-resources recommended).
-
-### Determinism
-
-The search's PRNG lives only in the Rust core; this binding forwards the command
-string verbatim, so a given seed produces the byte-identical report here and in
-every other binding — the exact cross-language golden invariant.
+`evolve` returns the whole report, `best` a part of it without searching again. A spec it
+cannot use is an `IllegalArgumentException`, a command it cannot answer is JSON with
+`"ok":false`; the commands are explained in
+[ARCHITECTURE.md](https://github.com/wickra-lib/wickra-darwin/blob/main/docs/ARCHITECTURE.md#the-command_json-seam).
+`close()` frees the native memory, hence the `try`.
 
 ## Benchmark
 
-Every binding forwards to the same data-driven Rust core, so what this one adds is
-the call overhead of the Java Foreign Function & Memory API over the C ABI, not a different result. The core's throughput is
-measured by the repository's benchmark suite and the nightly `bench.yml` run; the
-numbers, the machine and how to reproduce them are in the repository
-[BENCHMARKS.md](https://github.com/wickra-lib/wickra-darwin/blob/main/BENCHMARKS.md).
+About 188 000 backtests a second for 64 genomes on three symbols, and 191 000 when they
+breed for twenty generations instead of five. A longer search therefore costs what its
+generations cost, no more
+([BENCHMARKS.md](https://github.com/wickra-lib/wickra-darwin/blob/main/BENCHMARKS.md)).
 
 ## Documentation
 
-The full guide, the spec reference and the API documentation live in the main
-repository and the documentation site:
-
-- **Repository:** <https://github.com/wickra-lib/wickra-darwin>
-- **Docs** (guides, spec reference, cookbook): <https://darwin.wickra.org>
-- **Runnable example:** [`examples/java/`](https://github.com/wickra-lib/wickra-darwin/tree/main/examples/java)
-
-- The main project: <https://github.com/wickra-lib/wickra-darwin>
-- Documentation: <https://wickra.org>
-
-Wickra Darwin ships native bindings for Python, Node.js, WASM and Rust, plus a C ABI hub that any
-C-capable language (C, C++, C#, Go, Java, R) links against — all forwarding to the
-same data-driven, `unsafe`-forbidden Rust core.
+- **Java API page:** <https://darwin.wickra.org/api/java>
+- **Example:** [`Evolve.java`](https://github.com/wickra-lib/wickra-darwin/blob/main/examples/java/src/main/java/org/wickra/darwin/examples/Evolve.java)
+- **From the first population to the hall of fame:** [EVOLUTION.md](https://github.com/wickra-lib/wickra-darwin/blob/main/docs/EVOLUTION.md)
 
 ## Security
 

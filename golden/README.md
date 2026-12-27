@@ -51,12 +51,10 @@ byte-for-byte. **Never edit these by hand**; see [Blessing](#blessing).
 
 The report's `history` array carries the per-generation `(best, mean, worst,
 evaluated)` statistics; `best` is the deduplicated hall of fame of finite-fitness
-genomes. On this smooth synthetic universe the randomly sampled strategies do not
-clear the finite-fitness bar, so the hall of fame is empty and the per-generation
-statistics are zero — the documented degenerate case (a non-trading spec scores
-`NEG_INFINITY` and is filtered). The corpus still pins the exact report structure
-and the seed-driven determinism that every binding must reproduce; richer trading
-corpora are a fitness-tuning concern tracked separately.
+genomes. In all five searches every genome has one, so `evaluated` is the population
+size throughout, and `best` is full to the spec's `top`: three strategies in
+`evolve_small` and `evolve_pnl`, five in the other three. The indicator values, the
+trades and the scores of the engine are therefore pinned along with the search.
 
 ## Blessing
 

@@ -11,82 +11,66 @@
 
 ---
 
-**Part of the [Wickra ecosystem](#ecosystem): — for Python. `pip install wickra-darwin` — prebuilt wheels for Linux, macOS and Windows, nothing to compile.**
+**Evolutionary search for trading rules — for Python. `pip install wickra-darwin` — prebuilt wheels for Linux, macOS and Windows, nothing to compile.**
 
-Python bindings for the Wickra evolutionary strategy search, built with PyO3 and
-maturin. A `Darwin` handle is driven over a JSON boundary, so a fixed seed yields
-the byte-identical search as every other Wickra Darwin binding.
+A parameter sweep in a notebook visits every point of a grid, good region or not. Darwin
+spends its backtests where the last generation did well, and it also looks for the rule
+itself, not only for its numbers.
 
 ## Install
 
 ```bash
-pip install wickra-darwin
+pip install wickra-darwin     # CPython 3.9 or newer, no dependencies
 ```
-
-Pre-built wheels ship for Linux, macOS and Windows — there is nothing to
-compile and no C library to track down.
 
 ## Quick start
 
 ```python
-import json
+import json, math
 from wickra_darwin import Darwin
 
 spec = {
-    "seed": 1, "population": 8, "generations": 3,
-    "mutation_rate": 0.2, "crossover_rate": 0.6, "fitness": "sharpe",
+    "seed": 1, "population": 40, "generations": 10,
+    "mutation_rate": 0.2, "crossover_rate": 0.6, "elitism": 2, "top": 3,
+    "fitness": "sharpe",
     "search_space": {
-        "indicators": [{"name": "rsi", "param_ranges": [{"min": 2, "max": 30, "step": 1}]}],
-        "rules": "single_threshold", "max_conditions": 1,
+        "indicators": [{"name": "rsi", "param_ranges": [{"min": 2, "max": 30}]}],
+        "rules": "single_threshold",
     },
-    "elitism": 1, "top": 5,
 }
 
+path = [100 + 10 * math.sin(i / 9) for i in range(301)]
+bars = [
+    {"time": 1700000000 + i * 3600, "open": a, "high": max(a, b) + 1,
+     "low": min(a, b) - 1, "close": b, "volume": 10}
+    for i, (a, b) in enumerate(zip(path, path[1:]))
+]
+
 darwin = Darwin(json.dumps(spec))
-data = {"BTCUSDT": [ { "time": 1700000000, "open": 100, "high": 101, "low": 99, "close": 100.5, "volume": 10 } ]}
-report = json.loads(darwin.command(json.dumps({"cmd": "evolve", "data": data})))
-print(report["best"])
+report = json.loads(darwin.command(json.dumps({"cmd": "evolve", "data": {"BTCUSDT": bars}})))
+for winner in report["best"]:
+    print(winner["fitness"], winner["spec"]["entry"], winner["spec"]["exit"])
+# 0.80316397 {'ge': ['rsi', 17.76651612]} {'lt': ['rsi', 53.66951612]}
+# and two more
 ```
 
-### Surface
-
-- **`Darwin(spec_json)`** — construct a search handle from an `EvolveSpec` JSON
-  (`"{}"` defers configuration to a later `set_spec`). Raises `ValueError` on an
-  invalid spec.
-- **`Darwin.command(cmd_json)`** — apply a command envelope
-  (`{"cmd":"...", ...}`) and return the response JSON. Commands: `set_spec`,
-  `evolve`, `best`, `version`. Raises `RuntimeError` on a command failure.
-- **`Darwin.version()`** — the library version.
-
-### Determinism
-
-The search's PRNG lives only in the Rust core; this binding forwards the command
-string verbatim, so a given seed produces the byte-identical report here and in
-every other binding — the exact cross-language golden invariant.
+`winner["spec"]` goes into `wickra-backtest` unchanged; give it candles the search has not
+seen. A spec that is wrong raises `ValueError`, a command that is wrong `RuntimeError`.
+`Darwin.version()` needs no object, and the commands are listed in
+[ARCHITECTURE.md](https://github.com/wickra-lib/wickra-darwin/blob/main/docs/ARCHITECTURE.md#the-command_json-seam).
 
 ## Benchmark
 
-Every binding forwards to the same data-driven Rust core, so what this one adds is
-the call overhead of PyO3, not a different result. The core's throughput is
-measured by the repository's benchmark suite and the nightly `bench.yml` run; the
-numbers, the machine and how to reproduce them are in the repository
-[BENCHMARKS.md](https://github.com/wickra-lib/wickra-darwin/blob/main/BENCHMARKS.md).
+The example is a search of 440 backtests. A real one, 64 genomes on ten symbols, gets
+through about 393 000 in a second; the candidates are spread over all cores by the engine,
+so `multiprocessing` has nothing to add
+([BENCHMARKS.md](https://github.com/wickra-lib/wickra-darwin/blob/main/BENCHMARKS.md)).
 
 ## Documentation
 
-The full guide, the spec reference and the API documentation live in the main
-repository and the documentation site:
-
-- **Repository:** <https://github.com/wickra-lib/wickra-darwin>
-- **Docs** (guides, spec reference, cookbook): <https://darwin.wickra.org>
-- **Runnable example:** [`examples/python/`](https://github.com/wickra-lib/wickra-darwin/tree/main/examples/python)
-
-- The main project: <https://github.com/wickra-lib/wickra-darwin>
-- Documentation: <https://wickra.org>
-
-Wickra Darwin ships native bindings for Python, Node.js, WASM and Rust, plus a C ABI hub that any
-C-capable language (C, C++, C#, Go, Java, R) links against — all forwarding to the
-same data-driven, `unsafe`-forbidden Rust core.
+- **Python API page:** <https://darwin.wickra.org/api/python>
+- **Example:** [`examples/python/evolve.py`](https://github.com/wickra-lib/wickra-darwin/blob/main/examples/python/evolve.py)
+- **Why a good fitness is not yet a good strategy:** [FITNESS.md](https://github.com/wickra-lib/wickra-darwin/blob/main/docs/FITNESS.md#a-caveat-that-is-not-a-bug)
 
 ## Security
 

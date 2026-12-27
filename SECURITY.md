@@ -2,9 +2,8 @@
 
 ## Supported versions
 
-This project is pre-1.0 (alpha). Security fixes are applied to the latest
-released version, `0.2.3`, only; please upgrade to the newest release before
-reporting an issue.
+Security fixes are applied to the latest released version, `0.2.3`, only; please
+upgrade to the newest release before reporting an issue.
 
 | Version | Supported |
 |---------|-----------|
@@ -17,17 +16,23 @@ Please report suspected vulnerabilities privately via
 not in public issues. We aim to acknowledge within a few days and to coordinate a
 fix and disclosure timeline with you.
 
-## Codegen note (read before running the build step)
+## What a search does with your input
 
-Wickra Darwin **generates code** and can **invoke `cargo` on it**. Treat it like
-any code generator that runs a compiler:
+An `EvolveSpec` and the strategies it breeds are JSON. The pinned
+`wickra-backtest` engine interprets them; nothing is compiled, no process is
+started and no connection is opened. What a spec from a stranger can do is ask for
+a lot of work: `population` and `generations` have a lower bound of 1 and no upper
+one, so set your own before you run it. See [THREAT_MODEL.md](THREAT_MODEL.md).
 
-- Run it only on **trusted specs**. A spec becomes source that a build step
-  compiles and runs (`build.rs`, proc-macros, the resulting artifact).
-- Code generation itself does **no network access** and spawns no processes; only
-  the optional build step (the `build` feature, or the CLI without `--dry-run`)
-  invokes `cargo`, which then fetches and builds dependencies.
-- Compile untrusted third-party specs in a sandbox with no secrets and restricted
-  network/file-system access.
+## Verifying a release
 
-See [THREAT_MODEL.md](THREAT_MODEL.md) for the full analysis.
+The crates, the Python wheels and sdist, the NuGet package, the jar and the C ABI
+archives carry build provenance:
+
+```bash
+gh attestation verify <file> --repo wickra-lib/wickra-darwin
+```
+
+How to read the answer, and how the npm packages, the signed tag and the
+dependencies are checked, is on
+[Releases and supply chain](https://docs.wickra.org/Releases-and-Supply-Chain).

@@ -224,8 +224,8 @@ spec these two take as it is:
 
 - [**wickra-strategy-ci**](https://github.com/wickra-lib/wickra-strategy-ci) — pins its
   report, so that a later change to the spec or the engine shows in CI.
-- [**wickra-compile**](https://github.com/wickra-lib/wickra-compile) — turns it into a
-  program or a WebAssembly module of its own.
+- [**wickra-compile**](https://github.com/wickra-lib/wickra-compile) — builds it into a
+  Rust project of its own, native or for WebAssembly.
 
 What else there is: [github.com/wickra-lib](https://github.com/wickra-lib).
 

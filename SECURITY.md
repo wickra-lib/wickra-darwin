@@ -13,7 +13,7 @@ upgrade to the newest release before reporting an issue.
 
 Please report suspected vulnerabilities privately via
 [GitHub Security Advisories](https://github.com/wickra-lib/wickra-darwin/security/advisories/new),
-not in public issues. We aim to acknowledge within a few days and to coordinate a
+not in public issues. We acknowledge a report within 5 working days and coordinate a
 fix and disclosure timeline with you.
 
 ## What a search does with your input

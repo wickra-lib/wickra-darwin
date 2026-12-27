@@ -6,7 +6,7 @@ generation, an RSI of 2 to 30 and one threshold each for entry and exit. The see
 ## What every example prints
 
 ```
-wickra-darwin 0.2.3
+wickra-darwin 0.2.4
 generations: 5
 hall of fame: 3
 ```

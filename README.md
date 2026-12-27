@@ -72,7 +72,7 @@ let report = evolve(&data, &spec)?;   // same seed, same winner, every time
 
 ## Status
 
-**0.2.3 — the current release.** A rule may use every indicator that is computed from
+**0.2.4 — the current release.** A rule may use every indicator that is computed from
 candles, with all of its parameters, from any of the ten languages. The command line tool alone comes
 with `cargo install wickra-darwin`; [ROADMAP.md](ROADMAP.md) has what is done and what is
 open.
